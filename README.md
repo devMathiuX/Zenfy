@@ -9,9 +9,10 @@ No account, no cloud, no internet.
 
 </div>
 
-> **Status: Phase 1 (core and CLI).** The `zenfy` command-line tool can send
-> files, folders and text between computers on the same network. The desktop
-> and mobile apps come in later phases. See the roadmap below.
+> **Status: Phase 4 (iOS), pre-release.** The command-line tool, the desktop
+> app and the Android app build and run; the iOS app runs in the simulator.
+> Mobile apps are not yet tested on real devices, and there is no signed
+> release yet. See the roadmap below.
 
 ## What it will do
 
