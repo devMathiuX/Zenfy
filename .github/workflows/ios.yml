@@ -1,0 +1,67 @@
+name: iOS
+
+# Builds the iOS app for the simulator (no signing) and starts it there.
+# Until the Xcode project is committed, the job generates it and uploads it as
+# an artifact. No signing identity or provisioning profile is used or stored.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["app/**", "crates/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "crates/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: simulator build and smoke test
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: ios
+      - run: npm ci
+        working-directory: app
+      - name: Generate the Xcode project if missing
+        working-directory: app
+        run: |
+          if [ ! -d src-tauri/gen/apple ]; then
+            brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+            npx tauri ios init --ci
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcode-project
+          path: |
+            app/src-tauri/gen/apple
+            !app/src-tauri/gen/apple/build
+            !app/src-tauri/gen/apple/**/*.xcframework
+          retention-days: 14
+      - name: Build for the simulator
+        working-directory: app
+        run: npx tauri ios build --debug --target aarch64-sim
+      - name: Run on the simulator
+        run: bash app/scripts/ios-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-smoke
+          path: smoke/
+          retention-days: 14
