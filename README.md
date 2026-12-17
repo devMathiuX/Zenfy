@@ -45,6 +45,21 @@ cargo build --release -p zenfy-cli
 cargo test --workspace
 ```
 
+### Desktop app
+
+The app lives in `app/` (Svelte 5 UI) and `app/src-tauri/` (Tauri 2 shell).
+It is its own Cargo workspace, so the core crates build without webview
+libraries. On Linux, install `libwebkit2gtk-4.1-dev`,
+`libayatana-appindicator3-dev`, `librsvg2-dev` and `libxdo-dev` first.
+
+```sh
+cd app
+npm ci
+npm run tauri dev            # run with hot reload
+npm run tauri build          # installers in src-tauri/target/release/bundle
+npm run check && npm test    # UI typecheck and unit tests
+```
+
 ## Command line
 
 ```sh
@@ -68,8 +83,8 @@ they match and the devices trust each other from then on. Allow UDP port 52790
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Workspace, CI, protocol and security drafts, logo concepts | done |
-| 1 | Core crates and CLI: discovery, transfer, resume, integrity | in progress |
-| 2 | Desktop app (Windows, macOS, Linux) | planned |
+| 1 | Core crates and CLI: discovery, transfer, resume, integrity | done (LAN throughput test pending) |
+| 2 | Desktop app (Windows, macOS, Linux) | in progress |
 | 3 | Android | planned |
 | 4 | iOS (sideloaded IPA) | planned |
 | 5 | Brand polish, release pipeline, v1.0 | planned |

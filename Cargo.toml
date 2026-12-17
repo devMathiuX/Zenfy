@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["fuzz"]
+exclude = ["fuzz", "app/src-tauri"]
 
 [workspace.package]
 version = "0.0.0"

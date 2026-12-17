@@ -1,0 +1,89 @@
+<script lang="ts">
+  import { open } from "@tauri-apps/plugin-dialog";
+  import { api, type Peer } from "../api";
+  import { app } from "../state.svelte";
+  import Dialog from "./Dialog.svelte";
+
+  let { peer, onclose }: { peer: Peer; onclose: () => void } = $props();
+  let mode = $state<"menu" | "text">("menu");
+  let text = $state("");
+  let error = $state<string | null>(null);
+
+  async function sendPaths(paths: string[]) {
+    try {
+      const session = await api.sendPaths(peer.id, paths);
+      app.noteSend(session, peer);
+      onclose();
+    } catch {
+      error = app.t("fail.other");
+    }
+  }
+
+  async function pick(directory: boolean) {
+    const picked = await open({ multiple: !directory, directory });
+    if (!picked) return;
+    await sendPaths(Array.isArray(picked) ? picked : [picked]);
+  }
+
+  async function sendText() {
+    if (!text.trim()) return;
+    try {
+      const session = await api.sendText(peer.id, text);
+      app.noteSend(session, peer);
+      onclose();
+    } catch {
+      error = app.t("fail.other");
+    }
+  }
+</script>
+
+<Dialog title={app.t("sendTo", { name: peer.name })} {onclose}>
+  {#if mode === "menu"}
+    <div class="choices">
+      <button onclick={() => pick(false)}>{app.t("files")}</button>
+      <button onclick={() => pick(true)}>{app.t("folder")}</button>
+      <button onclick={() => (mode = "text")}>{app.t("text")}</button>
+    </div>
+  {:else}
+    <!-- svelte-ignore a11y_autofocus -->
+    <textarea bind:value={text} rows="6" placeholder={app.t("textPlaceholder")} autofocus></textarea>
+  {/if}
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <div class="actions">
+    <button onclick={onclose}>{app.t("close")}</button>
+    {#if mode === "text"}
+      <button class="primary" onclick={sendText} disabled={!text.trim()}>{app.t("send")}</button>
+    {/if}
+  </div>
+</Dialog>
+
+<style>
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+  }
+  .choices button {
+    border-radius: var(--radius);
+    padding: 1rem 0.5rem;
+  }
+  textarea {
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.6rem;
+    resize: vertical;
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .error {
+    color: var(--error);
+  }
+</style>

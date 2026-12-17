@@ -1,0 +1,112 @@
+/* Design tokens (brand/GUIDELINES.md, ADR 0007). */
+:root {
+  --zen-ink: #0f1a1c;
+  --zen-paper: #f6f4ef;
+  --zen-jade: #2bb39a;
+  --zen-jade-deep: #1a7a69;
+  --zen-mist: #c9d6d3;
+  --zen-ember: #ff7a59;
+  --zen-error: #c23e3e;
+  --zen-error-dark: #e57373;
+
+  --bg: var(--zen-paper);
+  --surface: #ffffff;
+  --text: var(--zen-ink);
+  --muted: #4d5c5e;
+  --border: var(--zen-mist);
+  --accent-text: var(--zen-jade-deep);
+  --error: var(--zen-error);
+  --on-accent: var(--zen-ink);
+
+  --radius: 14px;
+  --shadow: 0 1px 2px rgb(15 26 28 / 6%), 0 8px 24px rgb(15 26 28 / 8%);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--zen-ink);
+    --surface: #18262a;
+    --text: var(--zen-paper);
+    --muted: #a7b6b4;
+    --border: #2b3c40;
+    --accent-text: var(--zen-jade);
+    --error: var(--zen-error-dark);
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 30%);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  transition: background 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+button:hover {
+  border-color: var(--zen-jade);
+}
+
+button.primary {
+  background: var(--zen-jade);
+  border-color: var(--zen-jade);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: #36c2a8;
+}
+
+button.danger {
+  color: var(--error);
+}
+
+:focus-visible {
+  outline: 2px solid var(--zen-jade);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
