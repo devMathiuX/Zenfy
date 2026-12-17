@@ -52,7 +52,8 @@ Windows (WebView2) and macOS (WKWebView) are not measured yet.
 | `.deb` installer | 3.1 MiB | ≤ 10 MB | Met |
 | AppImage | 78 MiB | ≤ 10 MB | **Over.** It bundles WebKitGTK; every Tauri AppImage does. Prefer `.deb`/`.rpm` |
 | Launch to window shown | 511 ms | ≤ 500 ms | Just over, measured under Xvfb |
-| Idle memory, private (app + 2 WebKit processes) | ≈ 70 MiB | ≤ 60 MB | **Over** |
+| Idle memory, Zenfy process only, private | ≈ 25–37 MiB | ≤ 60 MB (ADR 0012) | Met |
+| Idle memory, private (app + 2 WebKit processes) | ≈ 70 MiB | reported, not budgeted | — |
 | Idle memory, PSS (counts shared libraries) | ≈ 220 MiB | — | With compositing on: ≈ 315 MiB |
 | Idle CPU | 0 % | ≈ 0 % | Met (`top` over 3 s) |
 
@@ -76,6 +77,8 @@ should do better on startup and similar on memory.
 (WebKitGTK, WebView2, WKWebView), which Zenfy doesn't control; the app
 process itself is about 25–37 MiB private on Linux. Reaching 60 MB with the
 webview included would need a non-webview UI, which the spec rules out
-(Tauri). The budget needs an owner decision; until then it stays marked as
-missed. The startup probes on Windows and macOS measure different things and
+(Tauri). [ADR 0012](../docs/adr/0012-desktop-memory-budget-excludes-webview.md)
+applies the 60 MB budget to the Zenfy process alone and reports the webview
+next to it. Linux meets it; the scripts now print the app-only number on
+Windows and macOS too. The startup probes on Windows and macOS measure different things and
 need a better method (time to first paint, reported by the page itself).
