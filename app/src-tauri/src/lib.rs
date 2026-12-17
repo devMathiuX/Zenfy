@@ -8,6 +8,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 mod events;
+#[cfg(desktop)]
 mod tray;
 
 use std::path::PathBuf;
@@ -251,12 +252,7 @@ async fn pump(app: AppHandle, mut rx: tokio::sync::mpsc::UnboundedReceiver<zenfy
 
 fn start_node(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
-    // Some Linux setups have no XDG download folder; fall back to ~/Downloads.
-    let download_dir = app
-        .path()
-        .download_dir()
-        .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))?
-        .join("Zenfy");
+    let download_dir = default_download_dir(app)?;
     std::fs::create_dir_all(&download_dir)?;
     let saved = zenfy_core::store::load_settings(&data_dir);
     let download_dir = saved.download_dir.unwrap_or(download_dir);
@@ -268,6 +264,25 @@ fn start_node(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState { node });
     tauri::async_runtime::spawn(pump(app.clone(), rx));
     Ok(())
+}
+
+/// Where received files go unless the user picked another folder.
+#[cfg(desktop)]
+fn default_download_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    // Some Linux setups have no XDG download folder; fall back to ~/Downloads.
+    Ok(app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))?
+        .join("Zenfy"))
+}
+
+/// On Android, files land in the app's own storage first: shared storage
+/// can't take plain file writes on every supported version (min SDK 26), and
+/// resume needs a real file to append to. See ADR 0013.
+#[cfg(mobile)]
+fn default_download_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().app_local_data_dir()?.join("received"))
 }
 
 /// Spanish when the OS language is Spanish, English otherwise. Only used for
@@ -287,21 +302,27 @@ fn system_lang() -> zenfy_core::names::Lang {
 ///
 /// # Panics
 /// If the webview cannot start; there is nothing useful to show then.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             start_node(app.handle())?;
+            #[cfg(desktop)]
             tray::install(app.handle())?;
             Ok(())
         })
         .on_window_event(|window, event| {
             // Closing the window keeps Zenfy in the tray, still receiving.
+            // Mobile has no tray; the OS owns the window lifecycle there.
+            #[cfg(desktop)]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
             }
+            #[cfg(mobile)]
+            let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
             self_info,

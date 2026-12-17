@@ -89,6 +89,16 @@ Svelte UI (app/src)          Tauri shell (app/src-tauri)         zenfy-core
 - Closing the window hides it to the tray; receiving stays on.
 - See ADR 0011.
 
+## Android
+
+- Same Rust shell and Svelte UI; `cfg(desktop)` gates the tray and
+  close-to-tray. The Gradle project in `app/src-tauri/gen/android` is
+  committed, with Kotlin in `app/src/main/java/app/zenfy/`.
+- `MainActivity` holds a Wi-Fi `MulticastLock`, without which mDNS and the
+  beacon see nobody.
+- Received files go to the app's own storage, then (planned) to the shared
+  `Downloads/Zenfy` through MediaStore. See ADR 0013.
+
 ## Decisions
 
 See [`adr/`](adr/).
