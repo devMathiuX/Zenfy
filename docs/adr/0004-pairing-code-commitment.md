@@ -1,8 +1,8 @@
 # 0004. Derive the pairing code with a commit-then-reveal exchange
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-17, owner delegated the decision)
 - **Date:** 2026-12-17
-- **Deciders:** founding engineer (owner review pending)
+- **Deciders:** founding engineer (owner delegated)
 
 ## Context
 

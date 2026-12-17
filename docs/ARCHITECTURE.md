@@ -1,6 +1,6 @@
 # Zenfy architecture
 
-- **Status:** Phase 0 (skeleton). Crates exist as compiling stubs.
+- **Status:** Phase 1. Core crates and CLI implemented and tested on loopback.
 
 ## Layers
 
@@ -38,18 +38,32 @@ the core only through Rust traits: `PlatformDiscovery`, `PlatformStorage`,
 - The app and CLI depend only on `zenfy-core`.
 - No business logic in TypeScript.
 - `#![forbid(unsafe_code)]` everywhere unless an ADR grants an exception.
-- Event-driven only: no polling loops or timers while idle.
+- Event-driven only: no polling loops or timers w## Crate status
 
-## Crate status
+| Crate | What it does |
+|---|---|
+| zenfy-proto | Envelope framing, all v1 messages and limits, path sanitization, QR URI, stream header |
+| zenfy-crypto | Ed25519 identity (`ring`), self-signed certs, fingerprints, commit-then-reveal pairing code |
+| zenfy-discovery | mDNS (`mdns-sd`), signed multicast beacon, TXT parsing |
+| zenfy-transfer | QUIC endpoint with pinning verifiers, sender/receiver engines, resume |
+| zenfy-core | `Node`: identity and trust store on disk, discovery, accept loop, events, decisions |
+| zenfy-cli | `zenfy send/receive/peers/id/trust/bench` |
 
-| Crate | Phase 0 | Phase 1 target |
-|---|---|---|
-| zenfy-proto | protocol constants + compile-time checks | envelope, messages, proptest, fuzz targets |
-| zenfy-crypto | stub | identity, certs, fingerprints, pairing code + vectors |
-| zenfy-discovery | stub | mDNS, beacon, manual/QR parsing |
-| zenfy-transfer | stub | QUIC endpoint, engine, resume |
-| zenfy-core | protocol version helper | Node API + event stream |
-| zenfy-cli | prints version | send / receive / peers / trust / bench |
+## Data path
+
+```
+sender                                         receiver
+spawn_blocking: read 1 MiB, hash  ─┐           ┌─ quinn read_chunk
+   bounded channel (4 chunks)      │  QUIC uni │   bounded channel (4 chunks)
+quinn write_chunk (zero copy) ─────┘  stream   └─ spawn_blocking: write, hash,
+                                                  checkpoint sidecar every 64 MiB
+```
+
+Up to 8 data streams run at once (`parallel`). The control stream has one
+writer task and one reader task, so control reads are never cancelled
+mid-frame inside `select!`.
+
+ / bench |
 
 ## Decisions
 

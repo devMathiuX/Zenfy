@@ -1,11 +1,12 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/devMathiuX/Zenfy"
 authors = ["Zenfy contributors"]
@@ -17,6 +18,31 @@ zenfy-crypto = { path = "crates/zenfy-crypto" }
 zenfy-discovery = { path = "crates/zenfy-discovery" }
 zenfy-transfer = { path = "crates/zenfy-transfer" }
 zenfy-core = { path = "crates/zenfy-core" }
+
+# Serialization
+serde = { version = "1.0.219", default-features = false, features = ["derive", "alloc"] }
+postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+serde_json = "1.0"
+data-encoding = "2.9"
+# Crypto
+ring = "0.17"
+blake3 = { version = "1.8", default-features = false, features = ["std"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+# Networking
+tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "sync", "time"] }
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+mdns-sd = "0.23"
+socket2 = { version = "0.6", features = ["all"] }
+# Errors and diagnostics
+thiserror = "2.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+# CLI
+clap = { version = "4.5", features = ["derive", "env"] }
+# Testing
+proptest = "1.7"
+tempfile = "3.20"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

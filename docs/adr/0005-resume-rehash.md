@@ -1,8 +1,8 @@
 # 0005. On resume, the receiver re-hashes the partial file
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-17, owner delegated the decision)
 - **Date:** 2026-12-17
-- **Deciders:** founding engineer (owner review pending)
+- **Deciders:** founding engineer (owner delegated)
 
 ## Context
 

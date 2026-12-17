@@ -11,6 +11,13 @@ publish.workspace = true
 
 [dependencies]
 zenfy-proto.workspace = true
+ring.workspace = true
+blake3.workspace = true
+rcgen.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

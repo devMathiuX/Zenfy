@@ -1,7 +1,7 @@
 # Zenfy Wire Protocol v1
 
 - **Status:** Draft for owner review (Phase 0). Not yet implemented.
-- **Version:** 1.0.0-draft.1
+- **Version:** 1.0.0-draft.2
 - **Last updated:** 2026-12-17
 
 This document specifies how two Zenfy devices on the same local network find
@@ -61,23 +61,15 @@ grouped in blocks of 4 for display. Example: `k3vq 7x2m …`.
   - Subject CN = base32 device ID
   - SAN dNSName = `<device_id>.zenfy.invalid`
   - Validity: from 2000-01-01 to 9999-12-31 (expiry is not used for trust)
-- **Fingerprint** = `BLAKE3(SubjectPublicKeyInfo DER)` (32 bytes).
-  Using the SPKI rather than the whole certificate lets a device regenerate its
-  certificate without changing its fingerprint.
-- Implementations MUST verify that the certificate's public key hashes to the
-  device ID announced in `Hello` (§5.2). A mismatch is a fatal error.
-
-### 2.4 Device name
-
-User-editable UTF-8, 1–64 bytes after trimming, no control characters. The
-default is a localized calm two-word name (adjective + nature noun, e.g.
-"Quiet Maple", "Still River"), chosen deterministically from the device ID so
-it is stable until the user changes it.
-
-### 2.5 Device type
-
-`phone | tablet | desktop | laptop | unknown`. Encoded as `p`, `t`, `d`, `l`, `u`
-in TXT records and as a postcard enum elsewhere.
+- **Fingerprint** = `BLAKE3(ed25519_public_key)` (32 bytes, ADR 0008). The
+  device ID is therefore the fingerprint's first 16 bytes. Regenerating the
+  certificate does not change the fingerprint.
+- The public key is read from the certificate's single Ed25519
+  SubjectPublicKeyInfo (RFC 8410 DER prefix `30 2a 30 05 06 03 2b 65 70 03 21 00`).
+  The TLS verifier checks the handshake signature with that same key, so the
+  fingerprint always belongs to the key that signed.
+- Implementations MUST verify that `Hello.id` equals the first 16 bytes of the
+  peer's fingerprint. A mismatch is a fatal error.
 
 ---
 
@@ -113,16 +105,18 @@ discovery is active.
 
 ### 3.2 Multicast beacon (fallback)
 
-Used only when mDNS has yielded no peers for 3 s, and on networks where mDNS is
-filtered. Not used on iOS.
+Covers networks where mDNS is filtered. Not used on iOS.
 
 - IPv4 group `239.255.77.90` (organization-local scope, RFC 2365), IPv6 group
   `ff05::7a65:6e66`, UDP port `52791`. Both ports are in the IANA dynamic range
   (49152–65535), which IANA does not assign.
 - TTL / hop limit 1.
-- Interval: on start, then 1 s, 2 s, 4 s … capped at 30 s; a device also sends
-  one beacon in reply to a beacon from an unknown device ID (rate-limited to
-  one per peer per 5 s). No timers run while the app is in the background.
+- Schedule: announce at start and after 1, 3, 7, 15 and 31 s, then stop. A
+  device replies with one announce to a beacon from another device ID
+  (rate-limited to one per peer per 5 s), so devices that arrive later are
+  still found. No timer runs once the schedule ends. A goodbye is sent on stop.
+- Implementations MAY run the beacon alongside mDNS (the reference
+  implementation does, because the cost is a few packets per minute at most).
 
 Packet layout (max 512 bytes):
 
@@ -198,7 +192,7 @@ u8   flags      bit 0 = OPTIONAL; bits 1–7 reserved, MUST be 0 on send,
 
 | Type | Name | Direction | Body (before `extensions`) |
 |---|---|---|---|
-| 0x0001 | `Hello` | both | `version: (u16,u16,u16), id: [u8;16], name: String, dtype: DeviceType, caps: Vec<Cap>` |
+| 0x0001 | `Hello` | both | `version: (u16,u16,u16), id: [u8;16], name: String, dtype: DeviceType, caps: Vec<u16>, pair_required: bool` |
 | 0x0010 | `PairCommit` | initiator → | `c: [u8;32]` |
 | 0x0011 | `PairNonce` | ← responder | `n: [u8;32]` |
 | 0x0012 | `PairReveal` | initiator → | `n: [u8;32]` |
@@ -206,7 +200,7 @@ u8   flags      bit 0 = OPTIONAL; bits 1–7 reserved, MUST be 0 on send,
 | 0x0020 | `Offer` | sender → | `session_id: [u8;16], items: Vec<OfferItem>` |
 | 0x0021 | `Answer` | ← receiver | `session_id, accepted: Vec<u32>, resume: Vec<(u32, u64)>` |
 | 0x0030 | `ItemDone` | sender → | `item_id: u32, blake3: [u8;32]` |
-| 0x0031 | `ItemAck` | ← receiver | `item_id: u32, ok: bool, error: Option<ItemError>` |
+| 0x0031 | `ItemAck` | ← receiver | `item_id: u32, ok: bool, error: Option<u16>` |
 | 0x0040 | `SessionDone` | sender → | `` |
 | 0x00F0 | `Cancel` | both | `reason: CancelReason, item_id: Option<u32>` |
 
@@ -221,9 +215,11 @@ OfferItem {
   text: Option<String>,    // inline payload when kind = Text and ≤ 64 KiB
 }
 
-Cap = Resume | Zstd | Clipboard | Unknown(u16)   // unknown caps are ignored
-CancelReason = User | Declined | Timeout | DiskFull | Protocol | Integrity
-             | FingerprintChanged | TooLarge | RateLimited | Other(u16)
+caps: u16 codes   Resume=1 Zstd=2 Clipboard=3; unknown codes are ignored
+CancelReason (u16): User=1 Declined=2 Timeout=3 DiskFull=4 Protocol=5
+  Integrity=6 FingerprintChanged=7 TooLarge=8 RateLimited=9 Io=10 PairingFailed=11
+ItemAck.error uses the same codes. DeviceType (u8): Unknown=0 Phone=1 Tablet=2
+  Desktop=3 Laptop=4.
 ```
 
 ### 5.3 Session flow
@@ -243,6 +239,12 @@ Sender (initiator)                         Receiver
 ```
 
 - `Answer` with an empty `accepted` list means declined.
+- `Cancel { reason }` MAY also be signalled by closing the QUIC connection with
+  the reason code as the application error code. Implementations MUST treat
+  both forms the same. The reference implementation closes the connection,
+  because a cancelled task may not be able to write to the control stream.
+- Closing: the receiver closes the connection (code 0) after reading
+  `SessionDone`; the sender closes it after reading a declining `Answer`.
 - The receiver MUST reply to an `Offer` within 120 s (the user may be slow) or
   the sender gives up with `Cancel { Timeout }`.
 - Directories (`kind = Dir`) create empty folders; files imply their parents.
@@ -271,7 +273,21 @@ auto_accept: bool }`. `auto_accept` defaults to `false`.
   show a warning ("This device's identity changed"). The transfer proceeds only
   if the user explicitly re-confirms, which runs pairing again.
 
-### 6.2 First-contact verification code (commit-then-reveal)
+### 6.2 When pairing runs
+
+After the `Hello` exchange the initiator (sender) decides:
+
+- It runs pairing if the receiver's `Hello.pair_required` is `true`, or if the
+  initiator itself wants to verify the receiver (first contact by default).
+- Otherwise it sends `Offer` directly; the receiver then shows the sender as
+  verified (trusted, matching fingerprint) or "Unverified device" (§6.4).
+
+The receiver sets `pair_required` when the sender's device ID is known with a
+different fingerprint, and MAY set it by policy for unknown devices. If it set
+`pair_required` and receives anything other than `PairCommit`, it closes with
+`Cancel { FingerprintChanged }` or `Cancel { PairingFailed }`.
+
+### 6.3 First-contact verification code (commit-then-reveal)
 
 See ADR 0004. After `Hello`, with `fA` = initiator fingerprint and
 `fB` = responder fingerprint (32 bytes each):
@@ -281,16 +297,22 @@ See ADR 0004. After `Hello`, with `fA` = initiator fingerprint and
 3. A → `PairReveal { nA }`; B verifies `c`, aborting on mismatch.
 4. Both compute `h = BLAKE3-derive-key("zenfy-pair-code-v1", fA ‖ fB ‖ nA ‖ nB)`
    and display `code = u32_be(h[0..4]) mod 1_000_000`, zero-padded to 6 digits.
-   Optionally, an emoji sequence from `h[4..8]` (4 × 6 bits into a fixed table
-   of 64 emoji, defined in Phase 1).
+   Optionally, an emoji sequence from `u32_be(h[4..8])`: bits 0–5, 6–11,
+   12–17 and 18–23 index the 64-entry table in `zenfy-crypto/src/pairing.rs`.
 5. Each user confirms the codes match; each side sends `PairResult`. Both must
    be `true` for the peer to become trusted.
 
 `nA`, `nB` are 32 bytes from a CSPRNG and MUST NOT be reused.
 
-Test vectors: to be added in Phase 1 with the `zenfy-crypto` implementation.
+Test vector (cross-checked with the Python `blake3` package):
 
-### 6.3 Receiving without pairing
+```
+fA = 11 × 32 bytes, fB = 22 × 32 bytes, nA = aa × 32 bytes, nB = bb × 32 bytes
+commitment = be387ae4b95e2f099e82a8547cf5bdd8559d02b9edfdca88af5cded6e8b4ed0a
+code       = 314674
+```
+
+### 6.4 Receiving without pairing
 
 A receiver MAY accept a one-off transfer from an untrusted peer without
 pairing (the accept dialog then shows "Unverified device"). This keeps the
@@ -372,13 +394,13 @@ Every `rel_path` from the network is untrusted. The receiver MUST:
 
 ---
 
-## 11. Open questions (for owner review)
+## 11. Resolved questions
 
-1. One-off transfers from unverified peers (§6.3): allowed or not?
-2. QR-initiated contact skipping the code comparison (§3.3): acceptable?
-3. Default parallel stream count: 8 (current) or 16?
-4. Port numbers `52790` (QUIC) and `52791` (beacon): fine, or pick others?
+Resolved in ADR 0006: unverified one-off transfers allowed (§6.4); QR contact
+may skip the code comparison (§3.3); default 8 parallel streams; ports 52790 and
+52791.
 
 ## 12. Changelog
 
+- **1.0.0-draft.2** (2026-12-17): open questions resolved (ADR 0006).
 - **1.0.0-draft.1** (2026-12-17): first draft.
