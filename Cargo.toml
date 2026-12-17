@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/devMathiuX/Zenfy"
+authors = ["Zenfy contributors"]
+publish = false
+
+[workspace.dependencies]
+zenfy-proto = { path = "crates/zenfy-proto" }
+zenfy-crypto = { path = "crates/zenfy-crypto" }
+zenfy-discovery = { path = "crates/zenfy-discovery" }
+zenfy-transfer = { path = "crates/zenfy-transfer" }
+zenfy-core = { path = "crates/zenfy-core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

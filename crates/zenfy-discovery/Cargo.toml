@@ -1,0 +1,16 @@
+[package]
+name = "zenfy-discovery"
+description = "Zenfy peer discovery: mDNS/DNS-SD, multicast beacon fallback and manual peers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+zenfy-proto.workspace = true
+
+[lints]
+workspace = true
