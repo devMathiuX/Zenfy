@@ -357,6 +357,9 @@ fn meta_for(sender: DeviceId, item: &OfferItem, offset: u64) -> PartMeta {
     }
 }
 
+/// Files smaller than this are not fsynced one by one (ADR 0009).
+const SYNC_MIN_BYTES: u64 = 1 << 20;
+
 /// Directories already created and checked in this session.
 #[derive(Default)]
 struct DirCache(Mutex<HashSet<PathBuf>>);
@@ -519,7 +522,11 @@ fn write_part(
         if let Some(mtime) = meta.mtime {
             let _ = file.set_modified(UNIX_EPOCH + Duration::from_secs(mtime));
         }
-        file.sync_all()?;
+        // Small files skip the per-file fsync (ADR 0009): the journal
+        // serializes fsyncs, so syncing each one costs more than the copy.
+        if size >= SYNC_MIN_BYTES {
+            file.sync_all()?;
+        }
         Ok(*hasher.finalize().as_bytes())
     } else {
         file.sync_data()?;

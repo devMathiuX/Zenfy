@@ -29,6 +29,8 @@ struct TestDelegate {
     /// Fires after this many progress events (~1 MiB each), for cancel/drop tests.
     trigger_at: Option<u64>,
     trigger: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    /// Appends to this file when the offer arrives, after the sender sized it.
+    grow: Option<std::path::PathBuf>,
 }
 
 impl Delegate for TestDelegate {
@@ -53,6 +55,11 @@ impl Delegate for TestDelegate {
         verified: bool,
     ) -> OfferDecision {
         *self.verified.lock().unwrap() = Some(verified);
+        if let Some(path) = &self.grow {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+            f.write_all(b"more").unwrap();
+        }
         if self.decline {
             OfferDecision::Decline
         } else {
@@ -504,4 +511,27 @@ async fn pinned_fingerprint_match_connects() {
             .unwrap();
     assert_eq!(conn.fingerprint, p.rx.id.fingerprint());
     assert_eq!(server.await.unwrap(), p.tx.id.fingerprint());
+}
+
+#[tokio::test]
+async fn file_that_grows_after_offer_is_not_delivered() {
+    let p = setup();
+    let src = p.src.path().join("log.txt");
+    write_file(&src, 5000, 4);
+    let rd = Arc::new(TestDelegate {
+        grow: Some(src.clone()),
+        ..Default::default()
+    });
+    let (s, r) = run(
+        &p,
+        collect_items(&src).unwrap(),
+        Default::default(),
+        rd,
+        |_| {},
+        |_| {},
+    )
+    .await;
+    assert!(s.is_err());
+    assert!(r.map_or(true, |o| o.completed.is_empty()));
+    assert!(!p.dest.path().join("log.txt").exists());
 }

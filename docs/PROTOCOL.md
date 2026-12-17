@@ -337,7 +337,8 @@ u64  offset      // 0, or the resume offset from Answer
   followed by raw bytes until the stream's FIN. The number of bytes MUST equal
   `size − offset`.
 - The receiver writes to `<name>.zenfy-part`, hashing as it writes. It renames
-  to the final name only after a matching `ItemDone` hash and `fsync`.
+  to the final name only after a matching `ItemDone` hash. Files of 1 MiB or
+  more are also `fsync`ed first (ADR 0009).
 - Optional `zstd` (only when both have `Cap::Zstd` and the MIME type is clearly
   compressible) wraps the byte stream; negotiated per item via an `OfferItem`
   extension. Off by default.

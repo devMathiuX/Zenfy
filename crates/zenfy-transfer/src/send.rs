@@ -309,7 +309,12 @@ async fn send_file<D: Delegate>(
         let mut hasher = blake3::Hasher::new();
         let mut pos: u64 = 0;
         loop {
-            let mut buf = vec![0u8; CHUNK_SIZE];
+            // Size the buffer to what is left (plus one byte to detect growth),
+            // so small files don't pay for a 1 MiB allocation.
+            let want = usize::try_from(size.saturating_sub(pos).saturating_add(1))
+                .unwrap_or(CHUNK_SIZE)
+                .min(CHUNK_SIZE);
+            let mut buf = vec![0u8; want];
             let n = file.read(&mut buf)?;
             if n == 0 {
                 break;
