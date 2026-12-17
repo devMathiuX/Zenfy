@@ -1,0 +1,47 @@
+[package]
+name = "zenfy-app"
+version = "0.1.0"
+description = "Zenfy desktop app"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/devMathiuX/Zenfy"
+publish = false
+
+# Its own workspace: Tauri pulls in webview system libraries that the core
+# crates and their CI jobs must not need (ADR 0011).
+[workspace]
+
+[lib]
+name = "zenfy_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# App shell, tray icon support.
+tauri = { version = "2", features = ["tray-icon"] }
+# Native file and folder pickers.
+tauri-plugin-dialog = "2"
+# "Open" and "Show in folder" for received files.
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+zenfy-core = { path = "../../crates/zenfy-core" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
+opt-level = "s"

@@ -40,3 +40,21 @@ blocking-pool task on each side, `open`/`rename` and, before ADR 0009, an
 
 Still to try: acknowledge items in batches, and measure on a real disk and
 LAN, where the per-file `create`/`rename` cost may differ a lot from this VM.
+
+## Desktop app (Phase 2a)
+
+2026-12-17, same VM. Linux build, run under Xvfb with software rendering
+(no GPU) and `WEBKIT_DISABLE_COMPOSITING_MODE=1`. Real desktops will differ;
+Windows (WebView2) and macOS (WKWebView) are not measured yet.
+
+| Metric | Result | Budget | Status |
+|---|---|---|---|
+| `.deb` installer | 3.1 MiB | ≤ 10 MB | Met |
+| AppImage | 78 MiB | ≤ 10 MB | **Over.** It bundles WebKitGTK; every Tauri AppImage does. Prefer `.deb`/`.rpm` |
+| Launch to window shown | 511 ms | ≤ 500 ms | Just over, measured under Xvfb |
+| Idle memory, private (app + 2 WebKit processes) | ≈ 70 MiB | ≤ 60 MB | **Over** |
+| Idle memory, PSS (counts shared libraries) | ≈ 220 MiB | — | With compositing on: ≈ 315 MiB |
+| Idle CPU | 0 % | ≈ 0 % | Met (`top` over 3 s) |
+
+How it was measured: `xdotool search --sync --name Zenfy` for the window,
+`/proc/<pid>/smaps_rollup` (`Pss`, `Private_Dirty`) for memory.

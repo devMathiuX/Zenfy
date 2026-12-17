@@ -65,6 +65,22 @@ mid-frame inside `select!`.
 
  / bench |
 
+## Desktop app
+
+```
+Svelte UI (app/src)          Tauri shell (app/src-tauri)         zenfy-core
+  invoke("send_paths") ───▶  command ─────────────────────────▶  Node::send
+  listen("zenfy://event") ◀─ pump: Event → UiEvent (JSON) ◀────  event channel
+```
+
+- The shell is thin: each command calls one `Node` method, and the pump
+  turns core events into camelCase JSON (`app/src-tauri/src/events.rs`).
+- Progress is coalesced to at most one message per session every 100 ms,
+  so many small files don't flood the webview. No timer runs while idle.
+- UI state is a pure reducer (`app/src/lib/transfers.ts`) plus Svelte 5
+  runes; all text comes from `app/src/lib/i18n.ts` (English and Spanish).
+- See ADR 0011.
+
 ## Decisions
 
 See [`adr/`](adr/).
