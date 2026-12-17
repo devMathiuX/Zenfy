@@ -73,8 +73,10 @@ npx tauri android dev                          # run on a device or emulator
 npx tauri android build --apk --split-per-abi  # unsigned APKs, one per ABI
 ```
 
-Android support is early: files are received into the app's own folder for
-now, and the app must stay open (see ADR 0013).
+Received files land in `Downloads/Zenfy` (Android 10+). Zenfy keeps
+receiving in the background while its notification shows; tap **Quit** there
+to stop it. Share files or text from any app with **Share → Zenfy**.
+Android support has not been tested on real devices yet.
 
 ## Command line
 

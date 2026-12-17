@@ -41,7 +41,9 @@
   {#if mode === "menu"}
     <div class="choices">
       <button onclick={() => pick(false)}>{app.t("files")}</button>
-      <button onclick={() => pick(true)}>{app.t("folder")}</button>
+      {#if !app.me?.mobile}
+        <button onclick={() => pick(true)}>{app.t("folder")}</button>
+      {/if}
       <button onclick={() => (mode = "text")}>{app.t("text")}</button>
     </div>
   {:else}
@@ -60,7 +62,7 @@
 <style>
   .choices {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
     gap: 0.6rem;
   }
   .choices button {

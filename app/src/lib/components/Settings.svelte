@@ -70,10 +70,14 @@
 
     <div class="group">
       <span class="label">{app.t("saveFolder")}</span>
-      <div class="row">
-        <code class="mono path">{s.downloadDir}</code>
-        <button onclick={pickFolder}>{app.t("change")}</button>
-      </div>
+      {#if app.me?.mobile}
+        <p class="muted">{app.t("saveFolderMobile")}</p>
+      {:else}
+        <div class="row">
+          <code class="mono path">{s.downloadDir}</code>
+          <button onclick={pickFolder}>{app.t("change")}</button>
+        </div>
+      {/if}
     </div>
 
     <div class="group">

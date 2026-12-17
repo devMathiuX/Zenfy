@@ -94,10 +94,14 @@ Svelte UI (app/src)          Tauri shell (app/src-tauri)         zenfy-core
 - Same Rust shell and Svelte UI; `cfg(desktop)` gates the tray and
   close-to-tray. The Gradle project in `app/src-tauri/gen/android` is
   committed, with Kotlin in `app/src/main/java/app/zenfy/`.
-- `MainActivity` holds a Wi-Fi `MulticastLock`, without which mDNS and the
-  beacon see nobody.
-- Received files go to the app's own storage, then (planned) to the shared
-  `Downloads/Zenfy` through MediaStore. See ADR 0013.
+- `ZenfyService` (foreground, type `connectedDevice`) starts with the app and
+  keeps it reachable in the background until **Quit** in its notification. It
+  holds a Wi-Fi `MulticastLock` (mDNS and the beacon see nobody without it)
+  and a low-latency `WifiLock`.
+- `ZenfyPlugin.kt` is the Rust ↔ Kotlin bridge (`app/src-tauri/src/android.rs`):
+  `importUris` copies picker URIs to files, `takeShared` hands the UI the last
+  share-sheet payload, `publish` moves each received file to
+  `Downloads/Zenfy` through MediaStore. See ADRs 0013 and 0014.
 
 ## Decisions
 
