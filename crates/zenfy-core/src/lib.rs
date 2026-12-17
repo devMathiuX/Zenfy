@@ -1,9 +1,25 @@
 //! Public facade of Zenfy. The app and the CLI talk only to this crate.
 //!
-//! **Status (Phase 0):** placeholder. `Node`, the event stream, settings and
-//! history land in Phase 1.
+//! Start a [`Node`], read [`Event`]s from the returned channel, and answer
+//! prompts with [`Node::accept`], [`Node::decline`] and
+//! [`Node::confirm_pairing`].
 
 #![forbid(unsafe_code)]
+
+pub mod names;
+mod node;
+pub mod store;
+
+pub use node::{Config, Event, FailureKind, Node, NodeError, SessionId, Target};
+pub use zenfy_crypto::PairingCode;
+pub use zenfy_discovery::{DiscoveredPeer, Source};
+pub use zenfy_proto::{
+    DEFAULT_QUIC_PORT, DeviceId, DeviceType, Fingerprint, PairingUri, cancel_reason,
+};
+pub use zenfy_transfer::{
+    IncomingItem, PeerInfo, Role, SendItem, SendSource, SessionOutcome, Tuning, collect_items,
+    text_item,
+};
 
 /// Crate version, for diagnostics.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

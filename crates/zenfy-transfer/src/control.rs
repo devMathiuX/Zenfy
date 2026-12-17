@@ -51,3 +51,27 @@ pub(crate) fn spawn_writer(
     });
     (tx, handle)
 }
+
+/// Spawns a task that owns the receive half and forwards messages in order.
+///
+/// `read_msg` is not cancel-safe (a partially read frame would be lost), so
+/// code that waits on the control stream inside `select!` must use this
+/// channel instead. The channel ends after the first error.
+pub(crate) fn spawn_reader(
+    mut recv: RecvStream,
+) -> (
+    mpsc::Receiver<Result<Message, SessionError>>,
+    tokio::task::JoinHandle<()>,
+) {
+    let (tx, rx) = mpsc::channel(256);
+    let handle = tokio::spawn(async move {
+        loop {
+            let msg = read_msg(&mut recv).await;
+            let failed = msg.is_err();
+            if tx.send(msg).await.is_err() || failed {
+                break;
+            }
+        }
+    });
+    (rx, handle)
+}

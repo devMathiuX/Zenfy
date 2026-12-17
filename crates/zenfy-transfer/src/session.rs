@@ -131,13 +131,14 @@ pub trait Delegate: Send + Sync + 'static {
     ) -> impl Future<Output = bool> + Send;
     /// Called when both users confirmed: the peer should now be trusted.
     fn on_paired(&self, peer: &PeerInfo);
-    /// Receiver only: decides on an offer. `verified` is true when the peer is
-    /// trusted or was just paired.
+    /// Receiver only: decides on an offer. `paired` is true when the pairing
+    /// exchange completed in this session; the delegate knows whether the peer
+    /// was already trusted.
     fn on_offer(
         &self,
         peer: &PeerInfo,
         items: &[IncomingItem],
-        verified: bool,
+        paired: bool,
     ) -> impl Future<Output = OfferDecision> + Send;
     /// Progress and per-item results.
     fn on_event(&self, event: SessionEvent);

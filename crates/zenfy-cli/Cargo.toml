@@ -15,6 +15,10 @@ path = "src/main.rs"
 
 [dependencies]
 zenfy-core.workspace = true
+clap.workspace = true
+tokio = { workspace = true, features = ["io-std", "signal"] }
+tracing-subscriber.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true

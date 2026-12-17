@@ -31,7 +31,7 @@ vulnerability, see [`/SECURITY.md`](../SECURITY.md).
 |---|---|---|---|
 | T1 | **Passive sniffing** on the LAN | Mandatory TLS 1.3 over QUIC; no plaintext mode exists | Traffic analysis: sizes and timing are visible |
 | T2 | **Active MITM / impersonation** at first contact | Mutual certificates, fingerprint pinning, 6-digit code with commit-then-reveal (ADR 0004) so the attacker gets one 10⁻⁶ guess | Users who skip verification, tap "confirm" without comparing, or accept a one-off transfer from an unverified device (ADR 0006) |
-| T3 | **Impersonating a trusted device** later | Fingerprint pinned per device ID; a changed fingerprint blocks the session with a warning | User re-confirms a malicious key change |
+| T3 | **Impersonating a trusted device** later | The device ID is derived from the public key and checked against the certificate, so no one can present a trusted device ID with another key. A changed fingerprint for a known ID (only possible with a corrupted trust store) still blocks the session until codes are compared again | An attacker can reuse a trusted device's *name* with a new key; it shows up as a new, unverified device. The UI must make that visible (Phase 2: warn when an unverified device uses a trusted device's name) |
 | T4 | **Spoofed discovery** (fake mDNS / beacons, name squatting) | Discovery is only a hint; identity is proven in TLS. Beacons are signed and bound to the device ID. UI shows avatar derived from device ID, not just the name | A new device can pick a misleading name; avatar and verification code help |
 | T5 | **Malicious sender: path traversal** | Strict receiver-side sanitization (PROTOCOL §8), no-follow opens, final containment check; proptest + fuzzing | Platform filesystem quirks; covered by tests per OS |
 | T6 | **Malicious sender: disk exhaustion / spam** | Explicit accept by default; disk-space check with reserve; items-per-offer cap; offer rate limit; one pending offer per peer | A trusted auto-accept peer can still fill space up to the reserve |
@@ -41,6 +41,7 @@ vulnerability, see [`/SECURITY.md`](../SECURITY.md).
 | T10 | **Downgrade** to weaker crypto or an older protocol | TLS 1.3 only, fixed ALPN `zenfy/1`, major-version check after Hello | — |
 | T11 | **Denial of service** on the LAN (connection floods) | Connection and handshake rate limits per source IP; idle timeouts; no work before the TLS handshake completes | A determined LAN attacker can always jam Wi-Fi |
 | T12 | **Malicious update** | Opt-in only; Tauri updater manifests and release artifacts are minisign-signed; SHA256SUMS published | Compromise of the release signing key |
+| T14 | **Recorded traffic decrypted later** (quantum) | — | The `ring` TLS provider has no post-quantum key exchange (ADR 0008); revisit before v1.0 |
 | T13 | **Privacy leak via network calls** | No telemetry or analytics; the only outbound call is the opt-in update check | GitHub sees the IP of users who opt in |
 
 ## 4. Security-relevant defaults

@@ -1,0 +1,45 @@
+[package]
+name = "zenfy-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0 OR MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+zenfy-proto = { path = "../crates/zenfy-proto" }
+zenfy-discovery = { path = "../crates/zenfy-discovery" }
+
+# Not part of the main workspace: needs nightly and cargo-fuzz.
+[workspace]
+
+[[bin]]
+name = "frame_decode"
+path = "fuzz_targets/frame_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "beacon_decode"
+path = "fuzz_targets/beacon_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pairing_uri"
+path = "fuzz_targets/pairing_uri.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_sanitize"
+path = "fuzz_targets/path_sanitize.rs"
+test = false
+doc = false
+bench = false

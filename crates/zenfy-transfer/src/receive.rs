@@ -17,7 +17,7 @@ use zenfy_proto::{
 };
 
 use crate::CHUNK_SIZE;
-use crate::control::{read_msg, spawn_writer, write_msg};
+use crate::control::{read_msg, spawn_reader, spawn_writer, write_msg};
 use crate::endpoint::PeerConnection;
 use crate::part::{self, CHECKPOINT_BYTES, PartMeta};
 use crate::send::close_code;
@@ -58,7 +58,6 @@ struct Plan {
     final_path: PathBuf,
     part: PathBuf,
     size: u64,
-    mtime: Option<u64>,
     offset: u64,
     meta: PartMeta,
     done_tx: Mutex<Option<oneshot::Sender<HashResult>>>,
@@ -115,7 +114,7 @@ async fn run<D: Delegate>(
     let pair_required = decision == PeerDecision::Pair;
     write_msg(&mut send, &opts.local.to_hello(pair_required)).await?;
 
-    let mut verified = decision == PeerDecision::Proceed && !pair_required;
+    let mut verified = false;
     let mut msg = read_msg(&mut recv).await?;
     if let Message::PairCommit(c) = &msg {
         pair_as_responder(
@@ -132,7 +131,6 @@ async fn run<D: Delegate>(
     } else if pair_required {
         return Err(SessionError::PairingFailed);
     }
-    // `verified` is only a hint for the UI: Proceed means the delegate trusts this peer.
     let offer = match msg {
         Message::Offer(o) => o,
         Message::Cancel(c) => {
@@ -197,7 +195,6 @@ async fn run<D: Delegate>(
                 final_path,
                 part: part_path,
                 size: item.size,
-                mtime: item.mtime,
                 offset,
                 done_tx: Mutex::new(Some(tx)),
                 done_rx: Mutex::new(Some(rx)),
@@ -213,6 +210,8 @@ async fn run<D: Delegate>(
     write_msg(&mut send, &Message::Answer(answer)).await?;
 
     let (writer, writer_task) = spawn_writer(send);
+    let (mut control, reader_task) = spawn_reader(recv);
+    let _abort_reader = AbortOnDrop(reader_task);
     let mut completed = Vec::new();
     let mut failed = Vec::new();
 
@@ -259,13 +258,14 @@ async fn run<D: Delegate>(
     let plans = Arc::new(plans);
     let bytes = Arc::new(AtomicU64::new(0));
     let rename_lock = Arc::new(tokio::sync::Mutex::new(()));
+    let dirs = Arc::new(DirCache::default());
     let mut streams_left = plans.len();
     let mut data: JoinSet<Result<(), SessionError>> = JoinSet::new();
     let mut finals: JoinSet<(u32, Result<PathBuf, u16>)> = JoinSet::new();
 
     loop {
         tokio::select! {
-            msg = read_msg(&mut recv) => match msg? {
+            msg = control.recv() => match msg.ok_or_else(|| SessionError::Stream("control stream closed".into()))?? {
                 Message::ItemDone(done) => {
                     let plans = plans.clone();
                     let rx = plans
@@ -303,7 +303,7 @@ async fn run<D: Delegate>(
             stream = conn.accept_uni(), if streams_left > 0 => {
                 let stream = stream.map_err(SessionError::from_conn)?;
                 streams_left -= 1;
-                data.spawn(recv_file(stream, plans.clone(), dest.clone(), delegate.clone(), bytes.clone()));
+                data.spawn(recv_file(stream, plans.clone(), dirs.clone(), dest.clone(), delegate.clone(), bytes.clone()));
             }
             Some(joined) = data.join_next(), if !data.is_empty() => {
                 joined.map_err(|e| SessionError::Stream(e.to_string()))??;
@@ -357,6 +357,25 @@ fn meta_for(sender: DeviceId, item: &OfferItem, offset: u64) -> PartMeta {
     }
 }
 
+/// Directories already created and checked in this session.
+#[derive(Default)]
+struct DirCache(Mutex<HashSet<PathBuf>>);
+
+impl DirCache {
+    /// Creates `dir` if needed and checks it is inside `dest`. Cached per directory.
+    fn ensure(&self, dest: &Path, dir: &Path) -> std::io::Result<bool> {
+        if self.0.lock().is_ok_and(|d| d.contains(dir)) {
+            return Ok(true);
+        }
+        std::fs::create_dir_all(dir)?;
+        let ok = contained(dest, dir);
+        if ok && let Ok(mut d) = self.0.lock() {
+            d.insert(dir.to_path_buf());
+        }
+        Ok(ok)
+    }
+}
+
 /// Whether `path`'s real location is inside `dest` (guards against symlinks).
 fn contained(dest: &Path, path: &Path) -> bool {
     std::fs::canonicalize(path).is_ok_and(|p| p.starts_with(dest))
@@ -365,6 +384,7 @@ fn contained(dest: &Path, path: &Path) -> bool {
 async fn recv_file<D: Delegate>(
     mut stream: quinn::RecvStream,
     plans: Arc<HashMap<u32, Plan>>,
+    dirs: Arc<DirCache>,
     dest: PathBuf,
     delegate: Arc<D>,
     bytes: Arc<AtomicU64>,
@@ -391,8 +411,7 @@ async fn recv_file<D: Delegate>(
         .part
         .parent()
         .map_or_else(|| dest.clone(), Path::to_path_buf);
-    std::fs::create_dir_all(&parent)?;
-    if !contained(&dest, &parent) {
+    if !dirs.ensure(&dest, &parent)? {
         let _ = done_tx.send(Err(SessionError::Protocol(
             "path escapes destination".into(),
         )));
@@ -481,8 +500,7 @@ fn write_part(
     } else {
         file.set_len(0)?;
     }
-    meta.offset = offset;
-    part::write_meta(part_path, &meta)?;
+    // No sidecar until the first checkpoint: tiny files never need one.
 
     let mut pos = offset;
     let mut last_checkpoint = offset;
@@ -498,6 +516,9 @@ fn write_part(
         }
     }
     if pos == size {
+        if let Some(mtime) = meta.mtime {
+            let _ = file.set_modified(UNIX_EPOCH + Duration::from_secs(mtime));
+        }
         file.sync_all()?;
         Ok(*hasher.finalize().as_bytes())
     } else {
@@ -524,10 +545,14 @@ fn finalize(plan: &Plan, dest: &Path) -> std::io::Result<PathBuf> {
     }
     std::fs::rename(&plan.part, &candidate)?;
     let _ = std::fs::remove_file(part::meta_path(&plan.part));
-    if let Some(mtime) = plan.mtime {
-        let f = std::fs::OpenOptions::new().write(true).open(&candidate)?;
-        let _ = f.set_modified(UNIX_EPOCH + Duration::from_secs(mtime));
-    }
-    let _ = plan.size;
     Ok(candidate)
+}
+
+/// Aborts a task when dropped.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }

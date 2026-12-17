@@ -1,0 +1,95 @@
+//! mDNS / DNS-SD via `mdns-sd` (runs its own thread; no polling here).
+
+use std::collections::HashMap;
+use std::net::IpAddr;
+
+use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use tokio::sync::mpsc;
+use zenfy_proto::{DeviceId, MDNS_SERVICE_TYPE};
+
+use crate::{Announcement, DiscoveryError, DiscoveryEvent, peer_from_txt, txt_for};
+
+pub(crate) struct Mdns {
+    daemon: ServiceDaemon,
+    fullname: String,
+    task: tokio::task::JoinHandle<()>,
+}
+
+#[allow(clippy::needless_pass_by_value)] // used with map_err
+fn err(e: mdns_sd::Error) -> DiscoveryError {
+    DiscoveryError::Mdns(e.to_string())
+}
+
+impl Mdns {
+    pub(crate) fn start(
+        own: DeviceId,
+        ann: &Announcement,
+        tx: mpsc::Sender<DiscoveryEvent>,
+    ) -> Result<Self, DiscoveryError> {
+        let daemon = ServiceDaemon::new().map_err(err)?;
+        // Instance names must be unique on the link: use the device ID, and
+        // carry the human name in TXT `n`.
+        let instance = own.to_string();
+        let host = format!("{instance}.local.");
+        let info = ServiceInfo::new(
+            MDNS_SERVICE_TYPE,
+            &instance,
+            &host,
+            "",
+            ann.port,
+            &txt_for(own, ann)[..],
+        )
+        .map_err(err)?
+        .enable_addr_auto();
+        let fullname = info.get_fullname().to_owned();
+        daemon.register(info).map_err(err)?;
+        let events = daemon.browse(MDNS_SERVICE_TYPE).map_err(err)?;
+
+        let task = tokio::spawn(async move {
+            let mut by_name: HashMap<String, DeviceId> = HashMap::new();
+            while let Ok(event) = events.recv_async().await {
+                let out = match event {
+                    ServiceEvent::ServiceResolved(svc) => {
+                        let props: HashMap<String, String> = svc
+                            .txt_properties
+                            .iter()
+                            .map(|p| (p.key().to_owned(), p.val_str().to_owned()))
+                            .collect();
+                        let ips: Vec<IpAddr> = svc
+                            .addresses
+                            .iter()
+                            .map(mdns_sd::ScopedIp::to_ip_addr)
+                            .collect();
+                        match peer_from_txt(&props, &ips, svc.port) {
+                            Some(peer) if peer.id != own => {
+                                by_name.insert(svc.fullname.clone(), peer.id);
+                                Some(DiscoveryEvent::Found(peer))
+                            }
+                            _ => None,
+                        }
+                    }
+                    ServiceEvent::ServiceRemoved(_, fullname) => {
+                        by_name.remove(&fullname).map(DiscoveryEvent::Lost)
+                    }
+                    _ => None,
+                };
+                if let Some(ev) = out
+                    && tx.send(ev).await.is_err()
+                {
+                    break;
+                }
+            }
+        });
+        Ok(Self {
+            daemon,
+            fullname,
+            task,
+        })
+    }
+
+    pub(crate) fn stop(self) {
+        let _ = self.daemon.unregister(&self.fullname);
+        let _ = self.daemon.shutdown();
+        self.task.abort();
+    }
+}

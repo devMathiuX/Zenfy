@@ -14,7 +14,7 @@ use zenfy_proto::{
     ItemDone, ItemKind, Message, Offer, OfferItem, SessionDone, StreamHeader, cancel_reason,
 };
 
-use crate::control::{read_msg, spawn_writer, write_msg};
+use crate::control::{read_msg, spawn_reader, spawn_writer, write_msg};
 use crate::endpoint::PeerConnection;
 use crate::items::{SendItem, SendSource};
 use crate::session::{
@@ -203,6 +203,8 @@ async fn run<D: Delegate>(
 
     // Data.
     let (writer, writer_task) = spawn_writer(send);
+    let (mut control, reader_task) = spawn_reader(recv);
+    let _abort_reader = AbortOnDrop(reader_task);
     let sem = Arc::new(Semaphore::new(opts.parallel.max(1)));
     let bytes = Arc::new(AtomicU64::new(0));
     let mut data: JoinSet<Result<(), SessionError>> = JoinSet::new();
@@ -248,7 +250,7 @@ async fn run<D: Delegate>(
     let mut failed = Vec::new();
     while completed.len() + failed.len() < accepted.len() {
         tokio::select! {
-            msg = read_msg(&mut recv) => match msg? {
+            msg = control.recv() => match msg.ok_or_else(|| SessionError::Stream("control stream closed".into()))?? {
                 Message::ItemAck(ack) if accepted.contains(&ack.item_id) => {
                     if ack.ok {
                         completed.push(ack.item_id);
@@ -357,4 +359,13 @@ async fn send_file<D: Delegate>(
         .finish()
         .map_err(|e| SessionError::Stream(e.to_string()))?;
     Ok(hash)
+}
+
+/// Aborts a task when dropped.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }

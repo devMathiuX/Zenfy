@@ -73,19 +73,21 @@ fn sanitize_component(c: &str) -> Result<String, PathError> {
             }
         })
         .collect();
-    let trimmed = replaced.trim_end_matches(['.', ' ']);
-    if trimmed.is_empty() {
-        return Err(PathError::BadComponent);
-    }
-    let mut out = trimmed.to_owned();
-    let stem = out.split('.').next().unwrap_or_default().trim_end();
+    let mut name = replaced.trim_end_matches(['.', ' ']).to_owned();
+    let stem_len = name.split('.').next().unwrap_or_default().trim_end().len();
     if WINDOWS_RESERVED
         .iter()
-        .any(|r| r.eq_ignore_ascii_case(stem))
+        .any(|r| r.eq_ignore_ascii_case(&name[..stem_len]))
     {
-        out.insert(stem.len(), '_');
+        name.insert(stem_len, '_');
     }
-    Ok(truncate_component(&out))
+    // Truncation can expose a trailing dot or space; trim again.
+    let truncated = truncate_component(&name);
+    let out = truncated.trim_end_matches(['.', ' ']);
+    if out.is_empty() || out == "." || out == ".." {
+        return Err(PathError::BadComponent);
+    }
+    Ok(out.to_owned())
 }
 
 /// Truncates to [`MAX_COMPONENT_LEN`] bytes on a char boundary, keeping a short
@@ -94,8 +96,10 @@ fn truncate_component(name: &str) -> String {
     if name.len() <= MAX_COMPONENT_LEN {
         return name.to_owned();
     }
-    let (stem, ext) = split_ext(name);
-    let ext = if ext.len() <= 16 { ext } else { "" };
+    let (stem, ext) = match split_ext(name) {
+        (stem, ext) if ext.len() <= 16 => (stem, ext),
+        _ => (name, ""),
+    };
     let budget = MAX_COMPONENT_LEN - ext.len();
     let mut end = budget.min(stem.len());
     while !stem.is_char_boundary(end) {
@@ -184,6 +188,20 @@ mod tests {
         let out = sanitize(&long).expect("ok");
         assert!(out[0].len() <= MAX_COMPONENT_LEN);
         assert_eq!(out[0].rsplit_once('.').map(|(_, e)| e), Some("jpg"));
+    }
+
+    #[test]
+    fn truncation_never_yields_dot_components() {
+        // Found by the path_sanitize fuzz target.
+        let long = format!("..>>{}", "p".repeat(300));
+        let out = sanitize(&long).expect("ok");
+        assert!(out[0].len() <= MAX_COMPONENT_LEN);
+        assert!(out[0].starts_with("..__"));
+        let reserved = format!("AUX.{}", "x".repeat(300));
+        let out = sanitize(&reserved).expect("ok");
+        assert!(out[0].len() <= MAX_COMPONENT_LEN && out[0].starts_with("AUX_."));
+        let dots = format!(".{}", ".".repeat(300));
+        assert_eq!(sanitize(&dots), Err(PathError::BadComponent));
     }
 
     #[test]

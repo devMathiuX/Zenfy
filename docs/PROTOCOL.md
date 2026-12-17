@@ -105,16 +105,18 @@ discovery is active.
 
 ### 3.2 Multicast beacon (fallback)
 
-Used only when mDNS has yielded no peers for 3 s, and on networks where mDNS is
-filtered. Not used on iOS.
+Covers networks where mDNS is filtered. Not used on iOS.
 
 - IPv4 group `239.255.77.90` (organization-local scope, RFC 2365), IPv6 group
   `ff05::7a65:6e66`, UDP port `52791`. Both ports are in the IANA dynamic range
   (49152–65535), which IANA does not assign.
 - TTL / hop limit 1.
-- Interval: on start, then 1 s, 2 s, 4 s … capped at 30 s; a device also sends
-  one beacon in reply to a beacon from an unknown device ID (rate-limited to
-  one per peer per 5 s). No timers run while the app is in the background.
+- Schedule: announce at start and after 1, 3, 7, 15 and 31 s, then stop. A
+  device replies with one announce to a beacon from another device ID
+  (rate-limited to one per peer per 5 s), so devices that arrive later are
+  still found. No timer runs once the schedule ends. A goodbye is sent on stop.
+- Implementations MAY run the beacon alongside mDNS (the reference
+  implementation does, because the cost is a few packets per minute at most).
 
 Packet layout (max 512 bytes):
 
@@ -237,6 +239,12 @@ Sender (initiator)                         Receiver
 ```
 
 - `Answer` with an empty `accepted` list means declined.
+- `Cancel { reason }` MAY also be signalled by closing the QUIC connection with
+  the reason code as the application error code. Implementations MUST treat
+  both forms the same. The reference implementation closes the connection,
+  because a cancelled task may not be able to write to the control stream.
+- Closing: the receiver closes the connection (code 0) after reading
+  `SessionDone`; the sender closes it after reading a declining `Answer`.
 - The receiver MUST reply to an `Offer` within 120 s (the user may be slow) or
   the sender gives up with `Cancel { Timeout }`.
 - Directories (`kind = Dir`) create empty folders; files imply their parents.

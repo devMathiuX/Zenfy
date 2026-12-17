@@ -9,9 +9,9 @@ No account, no cloud, no internet.
 
 </div>
 
-> **Status: Phase 0 (foundations).** Nothing usable yet. This repository holds
-> the workspace skeleton, CI, the protocol and security drafts, and logo
-> concepts. See the roadmap below.
+> **Status: Phase 1 (core and CLI).** The `zenfy` command-line tool can send
+> files, folders and text between computers on the same network. The desktop
+> and mobile apps come in later phases. See the roadmap below.
 
 ## What it will do
 
@@ -32,25 +32,43 @@ Android, iOS, Windows, macOS and Linux.
 crates/   Rust workspace: proto, crypto, discovery, transfer, core, cli
 docs/     PROTOCOL, ARCHITECTURE, SECURITY (threat model), ADRs
 brand/    logo concepts and guidelines
-bench/    benchmark harness (Phase 1)
+bench/    benchmark notes and results
+fuzz/     cargo-fuzz targets (nightly)
 ```
 
 ## Build
 
-Requires stable Rust (MSRV 1.88).
+Requires Rust (the repo pins 1.100.0; MSRV 1.88).
 
 ```sh
-cargo build --workspace
+cargo build --release -p zenfy-cli
 cargo test --workspace
-cargo run -p zenfy-cli
 ```
+
+## Command line
+
+```sh
+zenfy receive                      # wait for transfers, save to ~/Downloads/Zenfy
+zenfy send photo.jpg               # send to the only device nearby
+zenfy send ./album --to "Still River"
+zenfy send --text "hola" --to 192.168.1.20:52790
+echo "from stdin" | zenfy send - --to zenfy://192.168.1.20:52790/<id>/<fingerprint>
+zenfy peers                        # devices nearby
+zenfy id                           # this device's ID and QR pairing URI
+zenfy trust list | remove <ID> | auto-accept <ID> on
+zenfy bench --size 2G              # loopback benchmark
+```
+
+On first contact both devices show the same 6-digit code and emoji; confirm
+they match and the devices trust each other from then on. Allow UDP port 52790
+(QUIC) and 52791 (discovery beacon) through your firewall, plus mDNS (5353).
 
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Workspace, CI, protocol and security drafts, logo concepts | in progress |
-| 1 | Core crates and CLI: discovery, transfer, resume, integrity | planned |
+| 0 | Workspace, CI, protocol and security drafts, logo concepts | done |
+| 1 | Core crates and CLI: discovery, transfer, resume, integrity | in progress |
 | 2 | Desktop app (Windows, macOS, Linux) | planned |
 | 3 | Android | planned |
 | 4 | iOS (sideloaded IPA) | planned |
