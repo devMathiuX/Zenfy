@@ -1,0 +1,16 @@
+[package]
+name = "zenfy-proto"
+description = "Zenfy Wire Protocol types, framing and versioning (pure, no I/O)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+
+[lints]
+workspace = true

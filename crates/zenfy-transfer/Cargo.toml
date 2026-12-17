@@ -1,0 +1,17 @@
+[package]
+name = "zenfy-transfer"
+description = "Zenfy QUIC endpoint, sessions and the send/receive engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+zenfy-proto.workspace = true
+zenfy-crypto.workspace = true
+
+[lints]
+workspace = true

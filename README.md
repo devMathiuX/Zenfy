@@ -1,0 +1,71 @@
+<div align="center">
+
+# zenfy
+
+**Send files. Stay zen.**
+
+Open-source file transfer between nearby devices on the same network.
+No account, no cloud, no internet.
+
+</div>
+
+> **Status: Phase 0 (foundations).** Nothing usable yet. This repository holds
+> the workspace skeleton, CI, the protocol and security drafts, and logo
+> concepts. See the roadmap below.
+
+## What it will do
+
+Open Zenfy on two devices on the same Wi-Fi. They see each other. Tap, send,
+done, as fast as the network allows. Files, folders, text and clipboard, on
+Android, iOS, Windows, macOS and Linux.
+
+- **Private:** everything stays on your local network, end-to-end encrypted
+  (QUIC + TLS 1.3, pinned device keys). No telemetry.
+- **Fast:** parallel streams, built to saturate the link.
+- **Light:** small Rust core, Tauri 2 shell.
+- **Open:** documented protocol ([docs/PROTOCOL.md](docs/PROTOCOL.md)) that
+  anyone can implement.
+
+## Repository layout
+
+```
+crates/   Rust workspace: proto, crypto, discovery, transfer, core, cli
+docs/     PROTOCOL, ARCHITECTURE, SECURITY (threat model), ADRs
+brand/    logo concepts and guidelines
+bench/    benchmark harness (Phase 1)
+```
+
+## Build
+
+Requires stable Rust (MSRV 1.85).
+
+```sh
+cargo build --workspace
+cargo test --workspace
+cargo run -p zenfy-cli
+```
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Workspace, CI, protocol and security drafts, logo concepts | in progress |
+| 1 | Core crates and CLI: discovery, transfer, resume, integrity | planned |
+| 2 | Desktop app (Windows, macOS, Linux) | planned |
+| 3 | Android | planned |
+| 4 | iOS (sideloaded IPA) | planned |
+| 5 | Brand polish, release pipeline, v1.0 | planned |
+
+Installation and sideloading guides arrive with the first release.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability, and
+[docs/SECURITY.md](docs/SECURITY.md) for the threat model.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
+[MIT license](LICENSE-MIT) at your option. Unless you explicitly state
+otherwise, any contribution you submit is dual licensed as above, without any
+additional terms or conditions.
