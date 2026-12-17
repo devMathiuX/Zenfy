@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-17
-- **Deciders:** Claude (recommended option; the owner asked not to wait on
-  decisions and can still change it)
+- **Deciders:** Claude (recommended option); confirmed by the owner (mathiux)
+  on 2026-12-17
 
 ## Context
 

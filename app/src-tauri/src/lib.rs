@@ -293,6 +293,11 @@ fn start_node(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut config = Config::new(data_dir, download_dir);
     config.lang = system_lang();
     config.auto_accept_trusted = saved.auto_accept_trusted.unwrap_or(false);
+    // Peers show a phone icon for us. Tablets also report a phone for now.
+    #[cfg(mobile)]
+    {
+        config.dtype = zenfy_core::DeviceType::Phone;
+    }
     // The node spawns its tasks on the current Tokio runtime.
     let (node, rx) = tauri::async_runtime::block_on(async { Node::start(config) })?;
     app.manage(AppState { node });
