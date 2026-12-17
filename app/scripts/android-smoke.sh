@@ -20,8 +20,9 @@ if [ -z "$pid" ]; then
   grep -E "FATAL|panicked|AndroidRuntime" smoke/logcat.txt | head -n 40 || true
   exit 1
 fi
-if grep -E "panicked at|FATAL EXCEPTION" smoke/logcat.txt; then
-  echo "Crash or panic in logcat"
+# Only Zenfy's own crashes count: system apps on the emulator image crash too.
+if grep -E "Process: app\.zenfy|panicked at" smoke/logcat.txt; then
+  echo "Zenfy crashed or panicked (see smoke/logcat.txt)"
   exit 1
 fi
 echo "Zenfy running (pid $pid), launch measured by am start:"

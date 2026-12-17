@@ -103,6 +103,14 @@ Svelte UI (app/src)          Tauri shell (app/src-tauri)         zenfy-core
   share-sheet payload, `publish` moves each received file to
   `Downloads/Zenfy` through MediaStore. See ADRs 0013 and 0014.
 
+## iOS
+
+- Same shell and UI. The Xcode project (`app/src-tauri/gen/apple`) is
+  committed; extra Info.plist keys are in `app/src-tauri/Info.ios.plist`.
+- Received files go to Documents (visible in the Files app). Foreground only.
+- Discovery on devices may need the multicast entitlement or a Bonjour path.
+  See ADR 0015.
+
 ## Decisions
 
 See [`adr/`](adr/).

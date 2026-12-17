@@ -1,0 +1,468 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1B4D2418DB0EC20EFA6920FF /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B02DA38DD7433D782201B380 /* Security.framework */; };
+		23B6DF1989615F2047EE154E /* assets in Resources */ = {isa = PBXBuildFile; fileRef = CB0C10D9BC2D233D476E4FD7 /* assets */; };
+		6D511183083562104DD2ED3C /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D3A44F9E605D232E89A620D /* libapp.a */; };
+		75BD59A8E084858493D61F25 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 27B45CB66C8C3A4551112C30 /* LaunchScreen.storyboard */; };
+		8FD4A38E41D33710BC831BA1 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2D819DECA5C3B9FF58575F26 /* UIKit.framework */; };
+		9DA127D4AB0E1F41E281E162 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BC63509A2058B74067683942 /* WebKit.framework */; };
+		AFF7CA9E8CF99FDB93480997 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DEC006964D7738E475BC74A3 /* Metal.framework */; };
+		B2A80D87CB39B26674550775 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2083C9FA09F8651FD28CDB80 /* CoreGraphics.framework */; };
+		C390A269E933F06F60FD63B8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3C86E67F99C9653ACB02EFDB /* Assets.xcassets */; };
+		D57FA7E07B75B28C1BB26B49 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E6CAD3675C766B2F632420D9 /* QuartzCore.framework */; };
+		E9AA41C9DA1182EFDB8A0879 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = C895A3E027058E43DCBEDC8B /* main.mm */; };
+		FFB3B48853AFDA50E096C7EF /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EA526C662B6AD87B7DD83FCE /* MetalKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		04A2DD327FAADEB320C3CE21 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		108A1465AC4091E0BD72B3A2 /* events.rs */ = {isa = PBXFileReference; path = events.rs; sourceTree = "<group>"; };
+		1B97A99AE05F2B1F644ED38D /* android.rs */ = {isa = PBXFileReference; path = android.rs; sourceTree = "<group>"; };
+		2083C9FA09F8651FD28CDB80 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		217C15734403535EA356E97D /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		27B45CB66C8C3A4551112C30 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		2D819DECA5C3B9FF58575F26 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		383BE15D066CEC3558AB9599 /* shared.rs */ = {isa = PBXFileReference; path = shared.rs; sourceTree = "<group>"; };
+		3C86E67F99C9653ACB02EFDB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		420AEBC7CCFA488B205FBAA4 /* tray.rs */ = {isa = PBXFileReference; path = tray.rs; sourceTree = "<group>"; };
+		5570FE40D15D3EA1C712CA2C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5A7F50FED3695BC5BD8D3C7F /* zenfy-app_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "zenfy-app_iOS.entitlements"; sourceTree = "<group>"; };
+		5D3A44F9E605D232E89A620D /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		9F09848CC79840207201A180 /* zenfy-app_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "zenfy-app_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B02DA38DD7433D782201B380 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		BC63509A2058B74067683942 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		C5172811C77BF3D3C38C7DA4 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		C895A3E027058E43DCBEDC8B /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		CB0C10D9BC2D233D476E4FD7 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		DEC006964D7738E475BC74A3 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		E6CAD3675C766B2F632420D9 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		EA526C662B6AD87B7DD83FCE /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		27C687D9959DB8256E18F76E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D511183083562104DD2ED3C /* libapp.a in Frameworks */,
+				B2A80D87CB39B26674550775 /* CoreGraphics.framework in Frameworks */,
+				AFF7CA9E8CF99FDB93480997 /* Metal.framework in Frameworks */,
+				FFB3B48853AFDA50E096C7EF /* MetalKit.framework in Frameworks */,
+				D57FA7E07B75B28C1BB26B49 /* QuartzCore.framework in Frameworks */,
+				1B4D2418DB0EC20EFA6920FF /* Security.framework in Frameworks */,
+				8FD4A38E41D33710BC831BA1 /* UIKit.framework in Frameworks */,
+				9DA127D4AB0E1F41E281E162 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		00010AA24A87291A7033F822 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				2083C9FA09F8651FD28CDB80 /* CoreGraphics.framework */,
+				5D3A44F9E605D232E89A620D /* libapp.a */,
+				DEC006964D7738E475BC74A3 /* Metal.framework */,
+				EA526C662B6AD87B7DD83FCE /* MetalKit.framework */,
+				E6CAD3675C766B2F632420D9 /* QuartzCore.framework */,
+				B02DA38DD7433D782201B380 /* Security.framework */,
+				2D819DECA5C3B9FF58575F26 /* UIKit.framework */,
+				BC63509A2058B74067683942 /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		42E082ECD61CBCC10A4E6701 /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				C5172811C77BF3D3C38C7DA4 /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		6CE83C0C2FE97A7BCB81727E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9F09848CC79840207201A180 /* zenfy-app_iOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7F83EBFFE343066563BD59C8 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				D7047B4C4E60225ED6B7DFE8 /* zenfy-app */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		80FFE399D97FB9862BA2FCBE /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		8EA34EDB8325093A1CEA70CE /* zenfy-app_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				5570FE40D15D3EA1C712CA2C /* Info.plist */,
+				5A7F50FED3695BC5BD8D3C7F /* zenfy-app_iOS.entitlements */,
+			);
+			path = "zenfy-app_iOS";
+			sourceTree = "<group>";
+		};
+		9AE050E20CAF61DAE3296757 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				1B97A99AE05F2B1F644ED38D /* android.rs */,
+				108A1465AC4091E0BD72B3A2 /* events.rs */,
+				217C15734403535EA356E97D /* lib.rs */,
+				04A2DD327FAADEB320C3CE21 /* main.rs */,
+				383BE15D066CEC3558AB9599 /* shared.rs */,
+				420AEBC7CCFA488B205FBAA4 /* tray.rs */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		D7047B4C4E60225ED6B7DFE8 /* zenfy-app */ = {
+			isa = PBXGroup;
+			children = (
+				C895A3E027058E43DCBEDC8B /* main.mm */,
+				42E082ECD61CBCC10A4E6701 /* bindings */,
+			);
+			path = "zenfy-app";
+			sourceTree = "<group>";
+		};
+		E0597303AB505DC00F539C4D = {
+			isa = PBXGroup;
+			children = (
+				CB0C10D9BC2D233D476E4FD7 /* assets */,
+				3C86E67F99C9653ACB02EFDB /* Assets.xcassets */,
+				27B45CB66C8C3A4551112C30 /* LaunchScreen.storyboard */,
+				80FFE399D97FB9862BA2FCBE /* Externals */,
+				7F83EBFFE343066563BD59C8 /* Sources */,
+				9AE050E20CAF61DAE3296757 /* src */,
+				8EA34EDB8325093A1CEA70CE /* zenfy-app_iOS */,
+				00010AA24A87291A7033F822 /* Frameworks */,
+				6CE83C0C2FE97A7BCB81727E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EEF318446CE5ADCA0CB4F835 /* zenfy-app_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 778EC91CC05B0088CD2CC48A /* Build configuration list for PBXNativeTarget "zenfy-app_iOS" */;
+			buildPhases = (
+				D08BC1C3EA3112E43F0B02CF /* Build Rust Code */,
+				B2C92F0FEF37D9BEA1255D4E /* Sources */,
+				8D335FB54CB1E9E050E497D7 /* Resources */,
+				27C687D9959DB8256E18F76E /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "zenfy-app_iOS";
+			packageProductDependencies = (
+			);
+			productName = "zenfy-app_iOS";
+			productReference = 9F09848CC79840207201A180 /* zenfy-app_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EE2696C900E03DF03D21E1FB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 87D7F7797EBB2B5EBE5DBEA0 /* Build configuration list for PBXProject "zenfy-app" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E0597303AB505DC00F539C4D;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6CE83C0C2FE97A7BCB81727E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EEF318446CE5ADCA0CB4F835 /* zenfy-app_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8D335FB54CB1E9E050E497D7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C390A269E933F06F60FD63B8 /* Assets.xcassets in Resources */,
+				75BD59A8E084858493D61F25 /* LaunchScreen.storyboard in Resources */,
+				23B6DF1989615F2047EE154E /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		D08BC1C3EA3112E43F0B02CF /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "npm run -- tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B2C92F0FEF37D9BEA1255D4E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E9AA41C9DA1182EFDB8A0879 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1132BB87108A9716CC072382 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		2EADC68285332D79489BE7A8 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "zenfy-app_iOS/zenfy-app_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "zenfy-app_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.zenfy;
+				PRODUCT_NAME = Zenfy;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+		4E2AEAA197440FCE691277A9 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+		79DF1FF76CEF0AE548B8A93D /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "zenfy-app_iOS/zenfy-app_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "zenfy-app_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.zenfy;
+				PRODUCT_NAME = Zenfy;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		778EC91CC05B0088CD2CC48A /* Build configuration list for PBXNativeTarget "zenfy-app_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2EADC68285332D79489BE7A8 /* debug */,
+				79DF1FF76CEF0AE548B8A93D /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		87D7F7797EBB2B5EBE5DBEA0 /* Build configuration list for PBXProject "zenfy-app" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E2AEAA197440FCE691277A9 /* debug */,
+				1132BB87108A9716CC072382 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EE2696C900E03DF03D21E1FB /* Project object */;
+}

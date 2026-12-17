@@ -319,9 +319,16 @@ fn default_download_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
 /// On Android, files land in the app's own storage first: shared storage
 /// can't take plain file writes on every supported version (min SDK 26), and
 /// resume needs a real file to append to. See ADR 0013.
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 fn default_download_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     Ok(app.path().app_local_data_dir()?.join("received"))
+}
+
+/// On iOS, files go to the app's Documents folder, which the Files app shows
+/// under "On My iPhone > Zenfy" (`UIFileSharingEnabled`). See ADR 0015.
+#[cfg(target_os = "ios")]
+fn default_download_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    app.path().document_dir()
 }
 
 /// Spanish when the OS language is Spanish, English otherwise. Only used for

@@ -9,9 +9,10 @@ No account, no cloud, no internet.
 
 </div>
 
-> **Status: Phase 1 (core and CLI).** The `zenfy` command-line tool can send
-> files, folders and text between computers on the same network. The desktop
-> and mobile apps come in later phases. See the roadmap below.
+> **Status: Phase 4 (iOS), pre-release.** The command-line tool, the desktop
+> app and the Android app build and run; the iOS app runs in the simulator.
+> Mobile apps are not yet tested on real devices, and there is no signed
+> release yet. See the roadmap below.
 
 ## What it will do
 
@@ -78,6 +79,20 @@ receiving in the background while its notification shows; tap **Quit** there
 to stop it. Share files or text from any app with **Share → Zenfy**.
 Android support has not been tested on real devices yet.
 
+### iOS app
+
+The iOS build needs a Mac with Xcode. CI builds it for the simulator on every
+change (`.github/workflows/ios.yml`).
+
+```sh
+cd app
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+npx tauri ios dev       # simulator or a connected iPhone
+```
+
+Zenfy on iOS receives only while it is open, and saves to **Files → On My
+iPhone → Zenfy**. Finding devices on a real iPhone is untested (see ADR 0015).
+
 ## Command line
 
 ```sh
@@ -103,8 +118,8 @@ they match and the devices trust each other from then on. Allow UDP port 52790
 | 0 | Workspace, CI, protocol and security drafts, logo concepts | done |
 | 1 | Core crates and CLI: discovery, transfer, resume, integrity | done (LAN throughput test pending) |
 | 2 | Desktop app (Windows, macOS, Linux) | done (idle memory: ADR 0012) |
-| 3 | Android | in progress |
-| 4 | iOS (sideloaded IPA) | planned |
+| 3 | Android | done (real-device test pending) |
+| 4 | iOS (sideloaded IPA) | in progress |
 | 5 | Brand polish, release pipeline, v1.0 | planned |
 
 Installation and sideloading guides arrive with the first release.
