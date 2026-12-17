@@ -22,18 +22,22 @@ release build. Sender, receiver and disk share the same 4 cores.
 | 1 × 2 GiB, CUBIC | 492–508 MiB/s (4.1–4.3 Gbit/s) | ≥ 90 % of link | Loopback only; fast enough for gigabit and Wi-Fi 6. LAN not measured |
 | 1 × 2 GiB, BBR | 440 MiB/s (3.7 Gbit/s) | — | Slower here, so CUBIC stays the default |
 | 1 × 40 MiB | 0.13 s | — | Baseline for the next row |
-| 10,000 × 4 KB (40 MiB) | 2.2–2.8 s (≈ 17–21 × the baseline) | ≤ 2 × | **Over budget** |
+| 10,000 × 4 KB (40 MiB) | 0.95 s (≈ 7 × the baseline; was 2.2–2.8 s) | ≤ 2 × | **Over budget** |
 | Peer discovery (mDNS and beacon, same host) | < 1 s | ≤ 2 s | Same host only |
 | Memory during transfer | Bounded by design: ≤ 4 × 1 MiB chunks per stream per side | Constant | Not measured with a profiler yet |
 
 ### Why many small files are slow, and what to try
 
 Every file costs one QUIC stream, one `ItemDone`/`ItemAck` round trip, a
-blocking-pool task on each side, `open`/`rename` and an `fsync`. Measured:
-skipping `fsync` saves ≈ 0.7 s of the 2.6 s. Candidates for Phase 2:
+blocking-pool task on each side, `open`/`rename` and, before ADR 0009, an
+`fsync`. Done so far:
+
+1. Read buffers sized to the file (the sender used to allocate 1 MiB per
+   read): 2.4 s → 1.6 s.
+2. No per-file `fsync` under 1 MiB (ADR 0009): 1.6 s → 0.95 s.
+
+Still to try:
 
 1. Pack many small files into one data stream (a framed sequence of items),
    so the per-file cost is a few bytes, not a stream and a task.
-2. Group durability: one `fsync` per batch of small files instead of per file
-   (needs an ADR, because the spec says "fsync at item completion").
-3. Acknowledge items in batches.
+2. Acknowledge items in batches.
