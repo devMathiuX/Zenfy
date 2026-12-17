@@ -2,8 +2,10 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { onMount } from "svelte";
   import { api, type Peer } from "./lib/api";
-  import { app } from "./lib/state.svelte";
+  import { app, type View } from "./lib/state.svelte";
+  import History from "./lib/components/History.svelte";
   import Nearby from "./lib/components/Nearby.svelte";
+  import Settings from "./lib/components/Settings.svelte";
   import OfferDialog from "./lib/components/OfferDialog.svelte";
   import PairingDialog from "./lib/components/PairingDialog.svelte";
   import SendDialog from "./lib/components/SendDialog.svelte";
@@ -25,8 +27,10 @@
   onMount(() => {
     app.init();
     document.documentElement.lang = app.lang;
+    // Drop files only on the Nearby screen.
     const off = getCurrentWebview().onDragDropEvent(async (e) => {
       const p = e.payload;
+      if (app.view !== "nearby") return;
       if (p.type === "over") {
         hover = peerAt(p.position.x, p.position.y)?.id ?? null;
       } else if (p.type === "drop") {
@@ -50,8 +54,24 @@
   const text = $derived(app.transfers.texts[0]);
 </script>
 
+<nav aria-label="Zenfy">
+  {#each ["nearby", "history", "settings"] as const as v (v)}
+    <button class:active={app.view === v} aria-current={app.view === v ? "page" : undefined} onclick={() => (app.view = v as View)}>
+      {app.t(v)}
+    </button>
+  {/each}
+</nav>
+
 <main>
-  <div class="home"><Nearby {hover} onpick={(p) => (picked = p)} /></div>
+  <div class="home">
+    {#if app.view === "nearby"}
+      <Nearby {hover} onpick={(p) => (picked = p)} />
+    {:else if app.view === "history"}
+      <History />
+    {:else}
+      <Settings />
+    {/if}
+  </div>
   {#if Object.keys(app.transfers.sessions).length > 0}
     <aside><Transfers /></aside>
   {/if}
@@ -72,10 +92,32 @@
 {/if}
 
 <style>
+  nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  nav button {
+    border: 0;
+    background: none;
+    padding: 0.35rem 0.9rem;
+    color: var(--muted);
+  }
+  nav button.active {
+    background: color-mix(in srgb, var(--zen-jade) 16%, transparent);
+    color: var(--text);
+    font-weight: 600;
+  }
   main {
     display: grid;
     grid-template-columns: 1fr;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
+  }
+  .home {
+    overflow: auto;
   }
   main:has(aside) {
     grid-template-columns: 1fr minmax(260px, 340px);

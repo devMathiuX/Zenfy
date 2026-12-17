@@ -46,6 +46,40 @@ export type FailureKind =
   | "incompatible"
   | "other";
 
+export interface HistoryItem {
+  name: string;
+  size: number;
+  path: string | null;
+}
+
+export interface HistoryEntry {
+  time: number;
+  direction: "sent" | "received";
+  peerId: string | null;
+  peerName: string;
+  items: HistoryItem[];
+  itemCount: number;
+  completed: number;
+  failed: number;
+  bytes: number;
+  failure: FailureKind | null;
+  roots: string[];
+}
+
+export interface TrustedDevice {
+  id: string;
+  name: string;
+  trustedAt: number;
+  autoAccept: boolean;
+}
+
+export interface Settings {
+  name: string;
+  downloadDir: string;
+  autoAcceptTrusted: boolean;
+  trusted: TrustedDevice[];
+}
+
 export type ZenfyEvent =
   | { type: "peerFound"; peer: Peer }
   | { type: "peerLost"; id: string }
@@ -92,6 +126,14 @@ export const api = {
   confirmPairing: (session: number, matches: boolean) =>
     invoke<void>("confirm_pairing", { session, matches }),
   cancel: (session: number) => invoke<void>("cancel", { session }),
+  history: () => invoke<HistoryEntry[]>("history"),
+  clearHistory: () => invoke<void>("clear_history"),
+  settings: () => invoke<Settings>("settings"),
+  setName: (name: string) => invoke<void>("set_name", { name }),
+  setDownloadDir: (dir: string) => invoke<void>("set_download_dir", { dir }),
+  setAutoAcceptTrusted: (on: boolean) => invoke<void>("set_auto_accept_trusted", { on }),
+  setPeerAutoAccept: (id: string, on: boolean) => invoke<void>("set_peer_auto_accept", { id, on }),
+  untrust: (id: string) => invoke<void>("untrust", { id }),
   onEvent: (cb: (e: ZenfyEvent) => void): Promise<UnlistenFn> =>
     listen<ZenfyEvent>("zenfy://event", (e) => cb(e.payload)),
 };

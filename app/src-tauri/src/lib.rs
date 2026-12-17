@@ -8,13 +8,15 @@
 #![allow(clippy::needless_pass_by_value)]
 
 mod events;
+mod tray;
 
 use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
-use zenfy_core::{Config, DeviceId, Node, SessionId, Target, collect_items, text_item};
+use zenfy_core::history::HistoryEntry;
+use zenfy_core::{Config, DeviceId, Node, SessionId, Target, text_item};
 
 use crate::events::{Coalescer, UiPeer};
 
@@ -26,7 +28,6 @@ const EVENT: &str = "zenfy://event";
 
 struct AppState {
     node: Node,
-    download_dir: PathBuf,
 }
 
 /// This device, for the home screen.
@@ -38,7 +39,7 @@ struct SelfInfo {
     port: u16,
     ips: Vec<String>,
     download_dir: String,
-    version: &'static str,
+    version: String,
 }
 
 /// Errors are sent to the UI as plain strings; the UI shows its own wording.
@@ -49,18 +50,18 @@ fn parse_id(id: &str) -> CmdResult<DeviceId> {
 }
 
 #[tauri::command]
-fn self_info(state: State<'_, AppState>) -> SelfInfo {
+fn self_info(app: AppHandle, state: State<'_, AppState>) -> SelfInfo {
     let node = &state.node;
     SelfInfo {
         id: node.device_id().to_string(),
-        name: node.name().to_owned(),
+        name: node.name(),
         port: node.port(),
         ips: zenfy_core::local_ips()
             .iter()
             .map(ToString::to_string)
             .collect(),
-        download_dir: state.download_dir.to_string_lossy().into_owned(),
-        version: zenfy_core::VERSION,
+        download_dir: node.download_dir().to_string_lossy().into_owned(),
+        version: app.package_info().version.to_string(),
     }
 }
 
@@ -76,23 +77,104 @@ async fn send_paths(
     paths: Vec<String>,
 ) -> CmdResult<SessionId> {
     let id = parse_id(&peer)?;
+    let node = state.node.clone();
     // Walking a large folder can take a while: keep it off the UI thread.
-    let items = tokio::task::spawn_blocking(move || {
-        let mut items = Vec::new();
-        for p in paths {
-            let mut more = collect_items(std::path::Path::new(&p)).map_err(|e| e.to_string())?;
-            items.append(&mut more);
-        }
-        Ok::<_, String>(items)
+    tokio::task::spawn_blocking(move || {
+        node.send_paths(
+            Target::Peer(id),
+            paths.into_iter().map(PathBuf::from).collect(),
+        )
     })
     .await
-    .map_err(|e| e.to_string())??;
-    if items.is_empty() {
-        return Err("nothing to send".into());
-    }
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn history(state: State<'_, AppState>) -> CmdResult<Vec<HistoryEntry>> {
+    Ok(state.node.history())
+}
+
+#[tauri::command]
+async fn clear_history(state: State<'_, AppState>) -> CmdResult<()> {
+    state.node.clear_history().map_err(|e| e.to_string())
+}
+
+/// Settings the UI can change.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UiSettings {
+    name: String,
+    download_dir: String,
+    auto_accept_trusted: bool,
+    trusted: Vec<UiTrusted>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UiTrusted {
+    id: String,
+    name: String,
+    trusted_at: u64,
+    auto_accept: bool,
+}
+
+#[tauri::command]
+async fn settings(state: State<'_, AppState>) -> CmdResult<UiSettings> {
+    let node = &state.node;
+    Ok(UiSettings {
+        name: node.name(),
+        download_dir: node.download_dir().to_string_lossy().into_owned(),
+        auto_accept_trusted: node.auto_accept_trusted(),
+        trusted: node
+            .trusted()
+            .into_iter()
+            .map(|(id, t)| UiTrusted {
+                id: id.to_string(),
+                name: t.name,
+                trusted_at: t.trusted_at,
+                auto_accept: t.auto_accept,
+            })
+            .collect(),
+    })
+}
+
+#[tauri::command]
+async fn set_name(state: State<'_, AppState>, name: String) -> CmdResult<()> {
+    state.node.set_name(&name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_download_dir(state: State<'_, AppState>, dir: String) -> CmdResult<()> {
     state
         .node
-        .send(Target::Peer(id), items)
+        .set_download_dir(PathBuf::from(dir))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_auto_accept_trusted(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    state
+        .node
+        .set_auto_accept_trusted(on)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_peer_auto_accept(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<()> {
+    state
+        .node
+        .set_auto_accept(parse_id(&id)?, on)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn untrust(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state
+        .node
+        .untrust(parse_id(&id)?)
+        .map(|_| ())
         .map_err(|e| e.to_string())
 }
 
@@ -176,11 +258,14 @@ fn start_node(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))?
         .join("Zenfy");
     std::fs::create_dir_all(&download_dir)?;
-    let mut config = Config::new(data_dir, download_dir.clone());
+    let saved = zenfy_core::store::load_settings(&data_dir);
+    let download_dir = saved.download_dir.unwrap_or(download_dir);
+    let mut config = Config::new(data_dir, download_dir);
     config.lang = system_lang();
+    config.auto_accept_trusted = saved.auto_accept_trusted.unwrap_or(false);
     // The node spawns its tasks on the current Tokio runtime.
     let (node, rx) = tauri::async_runtime::block_on(async { Node::start(config) })?;
-    app.manage(AppState { node, download_dir });
+    app.manage(AppState { node });
     tauri::async_runtime::spawn(pump(app.clone(), rx));
     Ok(())
 }
@@ -208,7 +293,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             start_node(app.handle())?;
+            tray::install(app.handle())?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the window keeps Zenfy in the tray, still receiving.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             self_info,
@@ -218,7 +311,15 @@ pub fn run() {
             accept,
             decline,
             confirm_pairing,
-            cancel
+            cancel,
+            history,
+            clear_history,
+            settings,
+            set_name,
+            set_download_dir,
+            set_auto_accept_trusted,
+            set_peer_auto_accept,
+            untrust
         ])
         .run(tauri::generate_context!())
         .expect("error while running Zenfy");

@@ -56,6 +56,10 @@ pub fn load_or_create_identity(dir: &Path) -> io::Result<Identity> {
 pub struct Settings {
     /// Device name; `None` uses the generated default.
     pub device_name: Option<String>,
+    /// Where received files go; `None` uses the platform default.
+    pub download_dir: Option<PathBuf>,
+    /// Auto-accept from trusted devices marked auto-accept.
+    pub auto_accept_trusted: Option<bool>,
 }
 
 /// Loads settings, or defaults if missing or unreadable.

@@ -203,3 +203,79 @@ async fn file_lands_in_download_dir() {
         2_000_000
     );
 }
+
+/// Skips events until the session ends.
+async fn end(n: &mut TestNode) -> Event {
+    loop {
+        let e = next(n).await;
+        if matches!(e, Event::SessionDone { .. } | Event::SessionFailed { .. }) {
+            return e;
+        }
+    }
+}
+
+#[tokio::test]
+async fn history_settings_and_new_download_dir() {
+    let mut a = start(false);
+    let mut b = start(false);
+    let new_dir = tempfile::tempdir().unwrap();
+    b.node.set_download_dir(new_dir.path().into()).unwrap();
+    b.node.set_name("Calm Lake").unwrap();
+    assert_eq!(b.node.name(), "Calm Lake");
+    assert!(b.node.set_name("   ").is_err());
+    b.node.set_auto_accept_trusted(true).unwrap();
+    assert!(b.node.auto_accept_trusted());
+
+    let src = tempfile::tempdir().unwrap();
+    let root = src.path().join("album");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("a.jpg"), vec![1u8; 1000]).unwrap();
+    std::fs::write(root.join("b.jpg"), vec![2u8; 2000]).unwrap();
+    let uri = b.node.pairing_uri(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    a.node
+        .send_paths(Target::Uri(uri), vec![root.clone()])
+        .unwrap();
+    let Event::IncomingOffer { session, .. } = next(&mut b).await else {
+        panic!()
+    };
+    b.node.accept(session, None).unwrap();
+    assert!(matches!(end(&mut b).await, Event::SessionDone { .. }));
+    assert!(matches!(end(&mut a).await, Event::SessionDone { .. }));
+    assert!(new_dir.path().join("album/b.jpg").exists());
+
+    let sent = &a.node.history()[0];
+    assert_eq!(sent.direction, zenfy_core::history::Direction::Sent);
+    assert_eq!(sent.peer_name, "Calm Lake");
+    assert_eq!((sent.item_count, sent.completed, sent.bytes), (2, 2, 3000));
+    assert_eq!(sent.roots, vec![root]);
+    let got = &b.node.history()[0];
+    assert_eq!(got.direction, zenfy_core::history::Direction::Received);
+    assert!(got.items.iter().all(|i| i.path.as_ref().is_some_and(|p| p.exists())));
+    assert_eq!(got.failure, None);
+
+    b.node.clear_history().unwrap();
+    assert!(b.node.history().is_empty());
+
+    // Settings survive a restart of the store.
+    let s = zenfy_core::store::load_settings(b._data.path());
+    assert_eq!(s.device_name.as_deref(), Some("Calm Lake"));
+    assert_eq!(s.download_dir.as_deref(), Some(new_dir.path()));
+    assert_eq!(s.auto_accept_trusted, Some(true));
+}
+
+#[tokio::test]
+async fn declined_transfer_is_in_history_as_declined() {
+    let mut a = start(false);
+    let mut b = start(false);
+    let uri = b.node.pairing_uri(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    a.node
+        .send(Target::Uri(uri), vec![text_item("no".into()).unwrap()])
+        .unwrap();
+    let Event::IncomingOffer { session, .. } = next(&mut b).await else {
+        panic!()
+    };
+    b.node.decline(session).unwrap();
+    assert!(matches!(end(&mut a).await, Event::SessionFailed { .. }));
+    let _ = end(&mut b).await;
+    assert_eq!(a.node.history()[0].failure.as_deref(), Some("declined"));
+}
