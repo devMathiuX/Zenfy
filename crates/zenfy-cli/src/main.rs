@@ -207,7 +207,7 @@ async fn run(cli: Cli) -> Res {
             println!("Device ID:   {}", node.device_id());
             println!("Fingerprint: {}", node.fingerprint());
             println!("Port:        {}", node.port());
-            for ip in paths::local_ips() {
+            for ip in zenfy_core::local_ips() {
                 println!("Pair:        {}", node.pairing_uri(ip));
             }
             node.shutdown().await;

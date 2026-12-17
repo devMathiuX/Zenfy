@@ -1,6 +1,5 @@
 //! Default locations and local addresses, without extra dependencies.
 
-use std::net::{IpAddr, UdpSocket};
 use std::path::PathBuf;
 
 fn home() -> PathBuf {
@@ -26,23 +25,4 @@ pub(crate) fn data_dir() -> PathBuf {
 /// Default folder for received files: `~/Downloads/Zenfy`.
 pub(crate) fn download_dir() -> PathBuf {
     home().join("Downloads").join("Zenfy")
-}
-
-/// The address the OS would use to reach the LAN. No packet is sent:
-/// connecting a UDP socket only selects a route.
-pub(crate) fn local_ips() -> Vec<IpAddr> {
-    let probe = |bind: &str, to: &str| -> Option<IpAddr> {
-        let s = UdpSocket::bind(bind).ok()?;
-        s.connect(to).ok()?;
-        let ip = s.local_addr().ok()?.ip();
-        (!ip.is_unspecified() && !ip.is_loopback()).then_some(ip)
-    };
-    // Documentation addresses (RFC 5737 / RFC 3849): routable lookups, never contacted.
-    [
-        probe("0.0.0.0:0", "192.0.2.1:9"),
-        probe("[::]:0", "[2001:db8::1]:9"),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
