@@ -122,7 +122,7 @@ they match and the devices trust each other from then on. Allow UDP port 52790
 | 4 | iOS (sideloaded IPA) | in progress |
 | 5 | Brand polish, release pipeline, v1.0 | planned |
 
-Installation and sideloading guides arrive with the first release.
+Installation and sideloading guides arrive with the first release. Maintainers: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Security
 
