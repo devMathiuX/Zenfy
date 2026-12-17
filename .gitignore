@@ -1,0 +1,13 @@
+/target
+**/*.rs.bk
+.DS_Store
+node_modules/
+dist/
+*.zenfy-part
+# Never commit signing material
+*.keystore
+*.jks
+*.p12
+*.key
+minisign.key
+.env
