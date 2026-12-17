@@ -1,0 +1,125 @@
+name: Android
+
+# Builds the Android app (one APK per ABI) and checks the size budget, then
+# starts a debug build on an emulator and fails if it crashes. Release APKs
+# are unsigned test builds, kept for 14 days. No signing key is used or stored.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["app/**", "crates/**", ".github/workflows/android.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "crates/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: 29.0.14206865
+
+jobs:
+  apk:
+    name: release APKs (split per ABI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: android
+      - name: Android NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: app
+      - name: Build
+        working-directory: app
+        run: npx tauri android build --apk --split-per-abi
+      - name: Sizes
+        run: |
+          {
+            echo "### Android APK sizes (budget 15 MB each)"
+            echo
+            echo "| APK | Size |"
+            echo "|---|---|"
+            find app/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' -print0 \
+              | while IFS= read -r -d '' f; do
+                  s=$(stat -c %s "$f")
+                  echo "| $(basename "$f") | $(awk -v b="$s" 'BEGIN { printf "%.1f MiB", b / 1048576 }') |"
+                done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Fail if any per-ABI APK is over 15 MB.
+          find app/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' -size +15000000c \
+            | grep . && { echo "APK over the 15 MB budget"; exit 1; } || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenfy-android-unsigned
+          path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          retention-days: 14
+
+  smoke:
+    name: emulator smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: android-smoke
+      - name: Android NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: app
+      - name: Build debug APK (x86_64)
+        working-directory: app
+        run: npx tauri android build --debug --apk --target x86_64
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash app/scripts/android-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke
+          path: smoke/
+          retention-days: 14

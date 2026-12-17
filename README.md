@@ -60,6 +60,22 @@ npm run tauri build          # installers in src-tauri/target/release/bundle
 npm run check && npm test    # UI typecheck and unit tests
 ```
 
+### Android app
+
+The same app builds for Android (min SDK 26). You need the Android SDK, NDK
+29 and the Rust Android targets (`rustup target add aarch64-linux-android
+armv7-linux-androideabi x86_64-linux-android i686-linux-android`).
+
+```sh
+cd app
+export ANDROID_HOME=~/Android/Sdk NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
+npx tauri android dev                          # run on a device or emulator
+npx tauri android build --apk --split-per-abi  # unsigned APKs, one per ABI
+```
+
+Android support is early: files are received into the app's own folder for
+now, and the app must stay open (see ADR 0013).
+
 ## Command line
 
 ```sh
@@ -84,8 +100,8 @@ they match and the devices trust each other from then on. Allow UDP port 52790
 |---|---|---|
 | 0 | Workspace, CI, protocol and security drafts, logo concepts | done |
 | 1 | Core crates and CLI: discovery, transfer, resume, integrity | done (LAN throughput test pending) |
-| 2 | Desktop app (Windows, macOS, Linux) | in progress |
-| 3 | Android | planned |
+| 2 | Desktop app (Windows, macOS, Linux) | done (idle memory: ADR 0012) |
+| 3 | Android | in progress |
 | 4 | iOS (sideloaded IPA) | planned |
 | 5 | Brand polish, release pipeline, v1.0 | planned |
 
