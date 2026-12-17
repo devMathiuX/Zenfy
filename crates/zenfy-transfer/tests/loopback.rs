@@ -234,14 +234,25 @@ async fn text_is_delivered_inline() {
 async fn many_small_files() {
     let p = setup();
     let root = p.src.path().join("many");
-    let count = 2000; // 10k variant lives in the bench harness (release build)
+    let count = 1000; // 10k variant lives in the bench harness (release build)
+    let path = |i: usize| format!("d{}/f{i}.dat", i % 20);
     for i in 0..count {
-        write_file(
-            &root.join(format!("d{}/f{i}.dat", i % 20)),
-            4096,
-            (i % 251) as u8,
-        );
+        // Mostly batch-sized files, plus the edges of the batch limit.
+        let len = match i % 100 {
+            0 => 256 * 1024,
+            1 => 256 * 1024 + 1,
+            2 => 0,
+            _ => 4096,
+        };
+        write_file(&root.join(path(i)), len, (i % 251) as u8);
     }
+    let stamp = std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    std::fs::File::options()
+        .write(true)
+        .open(root.join(path(5)))
+        .unwrap()
+        .set_modified(stamp)
+        .unwrap();
     let items = collect_items(&root).unwrap();
     let (s, r) = run(
         &p,
@@ -254,10 +265,21 @@ async fn many_small_files() {
     .await;
     assert_eq!(s.unwrap().completed.len(), count);
     assert_eq!(r.unwrap().completed.len(), count);
-    assert!(same(
-        &root.join("d7/f1987.dat"),
-        &p.dest.path().join("many/d7/f1987.dat")
-    ));
+    for i in 0..count {
+        assert!(
+            same(
+                &root.join(path(i)),
+                &p.dest.path().join("many").join(path(i))
+            ),
+            "{}",
+            path(i)
+        );
+    }
+    let got = std::fs::metadata(p.dest.path().join("many").join(path(5)))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_eq!(got, stamp);
 }
 
 #[tokio::test]

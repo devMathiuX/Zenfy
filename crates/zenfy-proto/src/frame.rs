@@ -248,11 +248,17 @@ mod tests {
             ext: vec![],
         });
         assert!(encode(&empty).is_err());
+        let reserved = Message::Offer(Offer {
+            session_id: [0; 16],
+            items: vec![item(crate::BATCH_STREAM_ID)],
+            ext: vec![],
+        });
+        assert!(encode(&reserved).is_err());
     }
 
     fn arb_item() -> impl Strategy<Value = OfferItem> {
         (
-            any::<u32>(),
+            0..crate::BATCH_STREAM_ID,
             ".{0,40}",
             any::<u64>(),
             any::<Option<u64>>(),

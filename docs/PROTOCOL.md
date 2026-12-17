@@ -1,7 +1,7 @@
 # Zenfy Wire Protocol v1
 
 - **Status:** Draft for owner review (Phase 0). Not yet implemented.
-- **Version:** 1.0.0-draft.2
+- **Version:** 1.0.0-draft.3
 - **Last updated:** 2026-12-17
 
 This document specifies how two Zenfy devices on the same local network find
@@ -215,7 +215,7 @@ OfferItem {
   text: Option<String>,    // inline payload when kind = Text and ≤ 64 KiB
 }
 
-caps: u16 codes   Resume=1 Zstd=2 Clipboard=3; unknown codes are ignored
+caps: u16 codes   Resume=1 Zstd=2 Clipboard=3 Batch=4; unknown codes are ignored
 CancelReason (u16): User=1 Declined=2 Timeout=3 DiskFull=4 Protocol=5
   Integrity=6 FingerprintChanged=7 TooLarge=8 RateLimited=9 Io=10 PairingFailed=11
 ItemAck.error uses the same codes. DeviceType (u8): Unknown=0 Phone=1 Tablet=2
@@ -343,6 +343,32 @@ u64  offset      // 0, or the resume offset from Answer
   compressible) wraps the byte stream; negotiated per item via an `OfferItem`
   extension. Off by default.
 
+### 7.1 Batch streams
+
+When both peers list `Cap::Batch`, the sender MAY put several small files on
+one stream instead of one stream each (ADR 0010). This removes the per-stream
+and per-task cost that dominates transfers of many small files.
+
+```
+u32  item_id = 0xFFFFFFFF   // BATCH_STREAM_ID; no offer item may use it
+u64  count                  // number of records, 1 ..= accepted file items
+count × {
+  u32  item_id
+  u64  len                  // MUST equal the item's size; ≤ 262,144 bytes
+  len bytes
+}
+```
+
+- Only files of at most 256 KiB that start at offset 0 (no resume) go in a
+  batch. The sender keeps a batch to at most 256 files or 8 MiB and sends
+  `ItemDone` for each file right after its record.
+- The receiver rejects a record for an unknown or already-claimed item, a
+  record whose `len` differs from the offered size, or one over 256 KiB, as
+  a protocol error. Each file is then handled as in §7 (hash check, rename,
+  `ItemAck`).
+- With batching, the receiver cannot know how many data streams to expect,
+  so it accepts streams until `SessionDone`.
+
 ---
 
 ## 8. Receiver-side path handling
@@ -403,5 +429,7 @@ may skip the code comparison (§3.3); default 8 parallel streams; ports 52790 an
 
 ## 12. Changelog
 
+- **1.0.0-draft.3** (2026-12-17): batch streams (§7.1, ADR 0010); no fsync
+  for files under 1 MiB (ADR 0009).
 - **1.0.0-draft.2** (2026-12-17): open questions resolved (ADR 0006).
 - **1.0.0-draft.1** (2026-12-17): first draft.

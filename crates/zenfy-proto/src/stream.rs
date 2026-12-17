@@ -3,6 +3,14 @@
 /// Length in bytes of a [`StreamHeader`] on the wire.
 pub const STREAM_HEADER_LEN: usize = 12;
 
+/// `item_id` that marks a batch stream (PROTOCOL.md §7.1). Its `offset`
+/// field holds the number of files that follow.
+pub const BATCH_STREAM_ID: u32 = u32::MAX;
+
+/// Largest file a sender may put on a batch stream. Receivers reject larger
+/// records, which bounds the memory one record can take.
+pub const BATCH_MAX_FILE: u64 = 256 * 1024;
+
 /// Header at the start of every unidirectional data stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamHeader {

@@ -384,7 +384,7 @@ impl LocalInfo {
             id: self.fingerprint.device_id(),
             name: self.name.clone(),
             dtype: self.dtype,
-            caps: vec![zenfy_proto::cap::RESUME],
+            caps: vec![zenfy_proto::cap::RESUME, zenfy_proto::cap::BATCH],
             pair_required,
             ext: vec![],
         })

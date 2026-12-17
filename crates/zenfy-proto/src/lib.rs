@@ -18,7 +18,7 @@ mod uri;
 pub use frame::{FRAME_HEADER_LEN, FrameError, decode_body, encode, frame_len};
 pub use ids::{DeviceId, DeviceType, Fingerprint, IdParseError};
 pub use message::*;
-pub use stream::{STREAM_HEADER_LEN, StreamHeader};
+pub use stream::{BATCH_MAX_FILE, BATCH_STREAM_ID, STREAM_HEADER_LEN, StreamHeader};
 pub use uri::{PairingUri, UriError};
 
 /// Protocol version spoken by this build, as `(major, minor, patch)`.
