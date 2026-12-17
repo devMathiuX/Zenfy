@@ -20,7 +20,7 @@
 
     {#if app.me}
       <div class="me">
-        <Avatar id={app.me.id} type="desktop" size={76} />
+        <Avatar id={app.me.id} type={app.me.mobile ? "phone" : "desktop"} size={76} />
         <strong>{app.me.name}</strong>
         <span class="status"><i></i>{app.t("ready")}</span>
       </div>
