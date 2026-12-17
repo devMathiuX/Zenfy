@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the generated Info.plist by the Tauri CLI. See ADR 0015. -->
+<plist version="1.0">
+<dict>
+	<!-- iOS asks before an app talks to the local network. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Zenfy finds nearby devices and sends files to them over your Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_zenfy._udp</string>
+	</array>
+	<!-- Received files are in Files > On My iPhone > Zenfy. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+</dict>
+</plist>

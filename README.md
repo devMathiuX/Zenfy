@@ -78,6 +78,20 @@ receiving in the background while its notification shows; tap **Quit** there
 to stop it. Share files or text from any app with **Share → Zenfy**.
 Android support has not been tested on real devices yet.
 
+### iOS app
+
+The iOS build needs a Mac with Xcode. CI builds it for the simulator on every
+change (`.github/workflows/ios.yml`).
+
+```sh
+cd app
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+npx tauri ios dev       # simulator or a connected iPhone
+```
+
+Zenfy on iOS receives only while it is open, and saves to **Files → On My
+iPhone → Zenfy**. Finding devices on a real iPhone is untested (see ADR 0015).
+
 ## Command line
 
 ```sh
@@ -103,8 +117,8 @@ they match and the devices trust each other from then on. Allow UDP port 52790
 | 0 | Workspace, CI, protocol and security drafts, logo concepts | done |
 | 1 | Core crates and CLI: discovery, transfer, resume, integrity | done (LAN throughput test pending) |
 | 2 | Desktop app (Windows, macOS, Linux) | done (idle memory: ADR 0012) |
-| 3 | Android | in progress |
-| 4 | iOS (sideloaded IPA) | planned |
+| 3 | Android | done (real-device test pending) |
+| 4 | iOS (sideloaded IPA) | in progress |
 | 5 | Brand polish, release pipeline, v1.0 | planned |
 
 Installation and sideloading guides arrive with the first release.
