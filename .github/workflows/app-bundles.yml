@@ -1,0 +1,90 @@
+name: App bundles
+
+# Builds the desktop installers on all three OSes and measures them against
+# the Phase 2 budgets (size, startup, idle memory). Artifacts are unsigned
+# test builds, kept for 14 days.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["app/**", "crates/**", ".github/workflows/app-bundles.yml", "bench/app/**"]
+  push:
+    branches: [main]
+    paths: ["app/**", "crates/**", ".github/workflows/app-bundles.yml", "bench/app/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-bundles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: bundle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            args: --bundles deb,rpm,appimage
+          - os: windows-latest
+            args: --bundles nsis,msi
+          - os: macos-15
+            args: --target universal-apple-darwin --bundles app,dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Webview libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev rpm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - run: npm ci
+        working-directory: app
+      - run: npx tauri build ${{ matrix.args }}
+        working-directory: app
+      - name: Sizes
+        shell: bash
+        run: |
+          {
+            echo "### ${{ matrix.os }}"
+            echo "| Installer | Size |"
+            echo "|---|---|"
+            # Only Zenfy's own installers (the bundler also leaves its tools here).
+            find app/src-tauri/target -path '*/bundle/*' -type f -name 'Zenfy*' \
+              \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.exe' -o -name '*.dmg' \) \
+              -exec bash -c 'printf "| %s | %s MiB |\n" "$(basename "$1")" "$(wc -c < "$1" | awk "{printf \"%.1f\", \$1 / 1048576}")"' _ {} \;
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Startup and memory (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "| Metric | Value |`n|---|---|" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          ./bench/app/measure.ps1 -Exe app/src-tauri/target/release/zenfy-app.exe | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+      - name: Startup and memory (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          printf '| Metric | Value |\n|---|---|\n' | tee -a "$GITHUB_STEP_SUMMARY"
+          ./bench/app/measure-macos.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Zenfy.app | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenfy-${{ matrix.os }}
+          retention-days: 14
+          path: |
+            app/src-tauri/target/**/bundle/**/*.deb
+            app/src-tauri/target/**/bundle/**/*.rpm
+            app/src-tauri/target/**/bundle/**/*.AppImage
+            app/src-tauri/target/**/bundle/**/*.msi
+            app/src-tauri/target/**/bundle/**/*.exe
+            app/src-tauri/target/**/bundle/**/*.dmg
