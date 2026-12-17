@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{mpsc, oneshot};
 use zenfy_crypto::{Identity, PairingCode};
@@ -690,7 +690,9 @@ impl Node {
     ) {
         lock(&self.inner.cancels).remove(&session);
         lock(&self.inner.pending).remove(&session);
-        let record = lock(&self.inner.records).remove(&session).unwrap_or_default();
+        let record = lock(&self.inner.records)
+            .remove(&session)
+            .unwrap_or_default();
         self.record_history(role, item_count, record, &result);
         match result {
             Ok(outcome) => self.emit(Event::SessionDone {

@@ -250,7 +250,11 @@ async fn history_settings_and_new_download_dir() {
     assert_eq!(sent.roots, vec![root]);
     let got = &b.node.history()[0];
     assert_eq!(got.direction, zenfy_core::history::Direction::Received);
-    assert!(got.items.iter().all(|i| i.path.as_ref().is_some_and(|p| p.exists())));
+    assert!(
+        got.items
+            .iter()
+            .all(|i| i.path.as_ref().is_some_and(|p| p.exists()))
+    );
     assert_eq!(got.failure, None);
 
     b.node.clear_history().unwrap();
