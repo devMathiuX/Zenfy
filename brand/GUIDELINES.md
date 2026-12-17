@@ -21,10 +21,11 @@ From "send files" (sen-fy), with "zen" as the attitude.
 | `--zen-ink` | `#0F1A1C` | Primary text (light), dark background |
 | `--zen-paper` | `#F6F4EF` | Light background |
 | `--zen-jade` | `#2BB39A` | Brand primary: logo, progress, filled actions |
-| `--zen-jade-deep` | `#1C7F6E` | Pressed/hover, text on light |
+| `--zen-jade-deep` | `#1A7A69` | Pressed/hover, text on light |
 | `--zen-mist` | `#C9D6D3` | Borders, subtle surfaces |
 | `--zen-ember` | `#FF7A59` | Incoming-offer accent, sparingly |
-| `--zen-error` | `#D64545` | Errors |
+| `--zen-error` | `#C23E3E` | Errors (light theme) |
+| `--zen-error-dark` | `#E57373` | Errors (dark theme) |
 
 ### Contrast check (WCAG 2.x, measured)
 
@@ -35,13 +36,13 @@ From "send files" (sen-fy), with "zen" as the attitude.
 | jade on ink | 6.77 | pass | pass |
 | ink on jade (button label) | 6.77 | pass | pass |
 | paper on jade (button label) | 2.38 | fail | fail |
-| jade-deep on paper | **4.43** | **fail (just)** | pass |
-| error on paper | **3.98** | **fail** | pass |
+| jade-deep `#1C7F6E` on paper | **4.43** | **fail (just)** | pass |
+| error `#D64545` on paper | **3.98** | **fail** | pass |
 | error on ink | 4.05 | fail | pass |
 | ember on paper | 2.34 | fail | fail |
 | mist on paper | 1.36 | decorative only | fail |
 
-**Proposed adjustments (owner decision, not applied yet):**
+Ratios above are for the original spec values. **Applied adjustments (ADR 0007):**
 
 - `--zen-jade-deep` → `#1A7A69` (4.74 on paper): passes AA for body text.
 - `--zen-error` → `#C23E3E` on light (4.71); add `--zen-error-dark: #E57373`

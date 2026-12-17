@@ -1,8 +1,8 @@
 # 0003. Wrap postcard messages in a self-describing envelope
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-17, owner delegated the decision)
 - **Date:** 2026-12-17
-- **Deciders:** founding engineer (owner review pending)
+- **Deciders:** founding engineer (owner delegated)
 
 ## Context
 

@@ -30,7 +30,7 @@ vulnerability, see [`/SECURITY.md`](../SECURITY.md).
 | # | Threat | Mitigation | Residual risk |
 |---|---|---|---|
 | T1 | **Passive sniffing** on the LAN | Mandatory TLS 1.3 over QUIC; no plaintext mode exists | Traffic analysis: sizes and timing are visible |
-| T2 | **Active MITM / impersonation** at first contact | Mutual certificates, fingerprint pinning, 6-digit code with commit-then-reveal (ADR 0004) so the attacker gets one 10⁻⁶ guess | Users who skip verification or tap "confirm" without comparing |
+| T2 | **Active MITM / impersonation** at first contact | Mutual certificates, fingerprint pinning, 6-digit code with commit-then-reveal (ADR 0004) so the attacker gets one 10⁻⁶ guess | Users who skip verification, tap "confirm" without comparing, or accept a one-off transfer from an unverified device (ADR 0006) |
 | T3 | **Impersonating a trusted device** later | Fingerprint pinned per device ID; a changed fingerprint blocks the session with a warning | User re-confirms a malicious key change |
 | T4 | **Spoofed discovery** (fake mDNS / beacons, name squatting) | Discovery is only a hint; identity is proven in TLS. Beacons are signed and bound to the device ID. UI shows avatar derived from device ID, not just the name | A new device can pick a misleading name; avatar and verification code help |
 | T5 | **Malicious sender: path traversal** | Strict receiver-side sanitization (PROTOCOL §8), no-follow opens, final containment check; proptest + fuzzing | Platform filesystem quirks; covered by tests per OS |
@@ -62,6 +62,5 @@ vulnerability, see [`/SECURITY.md`](../SECURITY.md).
 
 ## 6. Open questions
 
-- One-off transfers from unverified peers (PROTOCOL §6.3).
 - Should device names be hidden from discovery until the app is in the
   foreground on desktop too?

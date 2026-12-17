@@ -1,7 +1,7 @@
 # Zenfy Wire Protocol v1
 
 - **Status:** Draft for owner review (Phase 0). Not yet implemented.
-- **Version:** 1.0.0-draft.1
+- **Version:** 1.0.0-draft.2
 - **Last updated:** 2026-12-17
 
 This document specifies how two Zenfy devices on the same local network find
@@ -372,13 +372,13 @@ Every `rel_path` from the network is untrusted. The receiver MUST:
 
 ---
 
-## 11. Open questions (for owner review)
+## 11. Resolved questions
 
-1. One-off transfers from unverified peers (§6.3): allowed or not?
-2. QR-initiated contact skipping the code comparison (§3.3): acceptable?
-3. Default parallel stream count: 8 (current) or 16?
-4. Port numbers `52790` (QUIC) and `52791` (beacon): fine, or pick others?
+Resolved in ADR 0006: unverified one-off transfers allowed (§6.3); QR contact
+may skip the code comparison (§3.3); default 8 parallel streams; ports 52790 and
+52791.
 
 ## 12. Changelog
 
+- **1.0.0-draft.2** (2026-12-17): open questions resolved (ADR 0006).
 - **1.0.0-draft.1** (2026-12-17): first draft.
