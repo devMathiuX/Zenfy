@@ -1,6 +1,9 @@
 # Logo directions (Phase 0)
 
-Three concepts for the owner to choose from. Open `preview.html` in a browser,
+**Decision (2026-12-17): the owner chose direction B, Hidden Z.** It will be
+refined into the final mark and icon sets in Phase 5.
+
+Three concepts were offered to the owner. Open `preview.html` in a browser,
 or see `preview.png`. Each concept has a colour mark, a monochrome
 (`currentColor`) mark, and light/dark horizontal lockups.
 

@@ -1,6 +1,6 @@
 # Zenfy brand guidelines (draft)
 
-- **Status:** Phase 0 draft. Logo direction pending owner choice (see
+- **Status:** Phase 0 draft. Logo direction chosen: **B, Hidden Z** (see
   [`concepts/`](concepts/)). Final assets land in Phase 5.
 
 ## Personality and voice
