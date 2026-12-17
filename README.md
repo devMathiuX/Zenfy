@@ -37,7 +37,7 @@ bench/    benchmark harness (Phase 1)
 
 ## Build
 
-Requires stable Rust (MSRV 1.85).
+Requires stable Rust (MSRV 1.88).
 
 ```sh
 cargo build --workspace
