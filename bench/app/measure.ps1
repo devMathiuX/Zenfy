@@ -17,6 +17,8 @@ Start-Sleep -Seconds 8
 $procs = @(Get-Process -Id $p.Id) + @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue)
 $private = ($procs | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
 $ws = ($procs | Measure-Object WorkingSet64 -Sum).Sum / 1MB
+$p.Refresh()
+$appPrivate = $p.PrivateMemorySize64 / 1MB
 $cpu1 = ($procs | Measure-Object CPU -Sum).Sum
 Start-Sleep -Seconds 5
 $procs | ForEach-Object { $_.Refresh() }
@@ -24,7 +26,8 @@ $cpu2 = ($procs | Measure-Object CPU -Sum).Sum
 $idleCpu = [math]::Round((($cpu2 - $cpu1) / 5) * 100, 2)
 
 "| Launch to window | $windowMs ms |"
-"| Idle memory, private | $([math]::Round($private, 1)) MiB |"
+"| Idle memory, Zenfy process only, private (budget 60 MB, ADR 0012) | $([math]::Round($appPrivate, 1)) MiB |"
+"| Idle memory, private (app + WebView2) | $([math]::Round($private, 1)) MiB |"
 "| Idle memory, working set | $([math]::Round($ws, 1)) MiB |"
 "| Idle CPU (5 s) | $idleCpu % |"
 "| Processes counted | $($procs.Count) |"
