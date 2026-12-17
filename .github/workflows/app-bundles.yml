@@ -30,7 +30,7 @@ jobs:
           - os: windows-latest
             args: --bundles nsis,msi
           - os: macos-15
-            args: --target universal-apple-darwin --bundles dmg
+            args: --target universal-apple-darwin --bundles app,dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -64,18 +64,18 @@ jobs:
             find app/src-tauri/target -path '*/bundle/*' -type f \
               \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.exe' -o -name '*.dmg' \) \
               -exec bash -c 'printf "| %s | %.1f MiB |\n" "$(basename "$1")" "$(echo "$(wc -c < "$1") / 1048576" | bc -l)"' _ {} \;
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Startup and memory (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          "| Metric | Value |`n|---|---|" >> $env:GITHUB_STEP_SUMMARY
-          ./bench/app/measure.ps1 -Exe app/src-tauri/target/release/zenfy-app.exe >> $env:GITHUB_STEP_SUMMARY
+          "| Metric | Value |`n|---|---|" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          ./bench/app/measure.ps1 -Exe app/src-tauri/target/release/zenfy-app.exe | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
       - name: Startup and memory (macOS)
         if: runner.os == 'macOS'
         run: |
-          printf '| Metric | Value |\n|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
-          ./bench/app/measure-macos.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Zenfy.app >> "$GITHUB_STEP_SUMMARY"
+          printf '| Metric | Value |\n|---|---|\n' | tee -a "$GITHUB_STEP_SUMMARY"
+          ./bench/app/measure-macos.sh app/src-tauri/target/universal-apple-darwin/release/bundle/macos/Zenfy.app | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: zenfy-${{ matrix.os }}
