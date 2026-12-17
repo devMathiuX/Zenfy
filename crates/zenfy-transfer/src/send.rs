@@ -11,7 +11,8 @@ use bytes::Bytes;
 use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::task::JoinSet;
 use zenfy_proto::{
-    ItemDone, ItemKind, Message, Offer, OfferItem, SessionDone, StreamHeader, cancel_reason,
+    BATCH_MAX_FILE, BATCH_STREAM_ID, ItemDone, ItemKind, Message, Offer, OfferItem, SessionDone,
+    StreamHeader, cancel_reason, cap,
 };
 
 use crate::control::{read_msg, spawn_reader, spawn_writer, write_msg};
@@ -22,6 +23,11 @@ use crate::session::{
     close_with, pair_as_initiator, peer_from_hello,
 };
 use crate::{CHUNK_SIZE, DEFAULT_PARALLEL_STREAMS};
+
+/// Most files on one batch stream.
+const BATCH_FILES: usize = 256;
+/// Most bytes on one batch stream.
+const BATCH_BYTES: u64 = 8 << 20;
 
 /// Options for [`send`].
 #[derive(Debug, Clone)]
@@ -208,6 +214,8 @@ async fn run<D: Delegate>(
     let sem = Arc::new(Semaphore::new(opts.parallel.max(1)));
     let bytes = Arc::new(AtomicU64::new(0));
     let mut data: JoinSet<Result<(), SessionError>> = JoinSet::new();
+    let batching = peer.caps.contains(&cap::BATCH);
+    let mut small: Vec<(u32, PathBuf, u64)> = Vec::new();
     for (&id, (path, size)) in &sources {
         if !accepted.contains(&id) {
             continue;
@@ -217,6 +225,10 @@ async fn run<D: Delegate>(
             return Err(SessionError::Protocol(
                 "resume offset beyond file size".into(),
             ));
+        }
+        if batching && offset == 0 && *size <= BATCH_MAX_FILE {
+            small.push((id, path.clone(), *size));
+            continue;
         }
         let (conn, sem, writer, delegate, bytes) = (
             conn.clone(),
@@ -243,6 +255,24 @@ async fn run<D: Delegate>(
                 }))
                 .await
                 .map_err(|_| SessionError::Stream("control writer closed".into()))
+        });
+    }
+
+    for batch in batches(small) {
+        let (conn, sem, writer, delegate, bytes) = (
+            conn.clone(),
+            sem.clone(),
+            writer.clone(),
+            delegate.clone(),
+            bytes.clone(),
+        );
+        let corrupt = opts.corrupt_hash_for_tests;
+        data.spawn(async move {
+            let _permit = sem
+                .acquire_owned()
+                .await
+                .map_err(|_| SessionError::Protocol("closed".into()))?;
+            send_batch(&conn, batch, &writer, &*delegate, &bytes, corrupt).await
         });
     }
 
@@ -364,6 +394,110 @@ async fn send_file<D: Delegate>(
         .finish()
         .map_err(|e| SessionError::Stream(e.to_string()))?;
     Ok(hash)
+}
+
+/// Splits small files into batches of at most [`BATCH_FILES`] files or
+/// [`BATCH_BYTES`] bytes, keeping the offer order.
+fn batches(mut files: Vec<(u32, PathBuf, u64)>) -> Vec<Vec<(u32, PathBuf, u64)>> {
+    files.sort_by_key(|f| f.0);
+    let mut out = Vec::new();
+    let mut cur = Vec::new();
+    let mut cur_bytes = 0;
+    for f in files {
+        if !cur.is_empty() && (cur.len() >= BATCH_FILES || cur_bytes + f.2 > BATCH_BYTES) {
+            out.push(std::mem::take(&mut cur));
+            cur_bytes = 0;
+        }
+        cur_bytes += f.2;
+        cur.push(f);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// Sends several small files on one stream (PROTOCOL.md §7.1), with an
+/// `ItemDone` after each one.
+async fn send_batch<D: Delegate>(
+    conn: &quinn::Connection,
+    files: Vec<(u32, PathBuf, u64)>,
+    writer: &mpsc::Sender<Message>,
+    delegate: &D,
+    bytes: &AtomicU64,
+    corrupt: bool,
+) -> Result<(), SessionError> {
+    let mut stream = conn.open_uni().await?;
+    let header = StreamHeader {
+        item_id: BATCH_STREAM_ID,
+        offset: files.len() as u64,
+    };
+    stream
+        .write_all(&header.encode())
+        .await
+        .map_err(|e| SessionError::Stream(e.to_string()))?;
+
+    let (tx, mut rx) = mpsc::channel::<(u32, Bytes, [u8; 32])>(16);
+    let reader = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        for (id, path, size) in files {
+            let data = read_exact_size(&path, size)?;
+            let hash = *blake3::hash(&data).as_bytes();
+            if tx.blocking_send((id, Bytes::from(data), hash)).is_err() {
+                return Err(std::io::Error::other("stream closed"));
+            }
+        }
+        Ok(())
+    });
+
+    while let Some((item_id, data, mut hash)) = rx.recv().await {
+        let n = data.len() as u64;
+        stream
+            .write_all(&StreamHeader { item_id, offset: n }.encode())
+            .await
+            .map_err(|e| SessionError::Stream(e.to_string()))?;
+        stream
+            .write_chunk(data)
+            .await
+            .map_err(|e| SessionError::Stream(e.to_string()))?;
+        bytes.fetch_add(n, Ordering::Relaxed);
+        delegate.on_event(SessionEvent::Progress {
+            item_id,
+            done: n,
+            total: n,
+        });
+        if corrupt {
+            hash[0] ^= 0xff;
+        }
+        writer
+            .send(Message::ItemDone(ItemDone {
+                item_id,
+                blake3: hash,
+                ext: vec![],
+            }))
+            .await
+            .map_err(|_| SessionError::Stream("control writer closed".into()))?;
+    }
+    reader
+        .await
+        .map_err(|e| SessionError::Stream(e.to_string()))??;
+    stream
+        .finish()
+        .map_err(|e| SessionError::Stream(e.to_string()))?;
+    Ok(())
+}
+
+/// Reads a whole file that must still be exactly `size` bytes long.
+fn read_exact_size(path: &std::path::Path, size: u64) -> std::io::Result<Vec<u8>> {
+    let file = std::fs::File::open(path)?;
+    let cap = usize::try_from(size).map_err(std::io::Error::other)?;
+    let mut data = Vec::with_capacity(cap + 1);
+    file.take(size + 1).read_to_end(&mut data)?;
+    if data.len() != cap {
+        return Err(std::io::Error::other(
+            "file changed size since it was offered",
+        ));
+    }
+    Ok(data)
 }
 
 /// Aborts a task when dropped.

@@ -21,8 +21,8 @@ release build. Sender, receiver and disk share the same 4 cores.
 |---|---|---|---|
 | 1 × 2 GiB, CUBIC | 492–508 MiB/s (4.1–4.3 Gbit/s) | ≥ 90 % of link | Loopback only; fast enough for gigabit and Wi-Fi 6. LAN not measured |
 | 1 × 2 GiB, BBR | 440 MiB/s (3.7 Gbit/s) | — | Slower here, so CUBIC stays the default |
-| 1 × 40 MiB | 0.13 s | — | Baseline for the next row |
-| 10,000 × 4 KB (40 MiB) | 0.95 s (≈ 7 × the baseline; was 2.2–2.8 s) | ≤ 2 × | **Over budget** |
+| 1 × 40 MiB | 0.10–0.13 s | — | Baseline for the next row |
+| 10,000 × 4 KB (40 MiB) | 0.42–0.44 s (≈ 3.5–4 × the baseline; was 2.2–2.8 s) | ≤ 2 × | **Over budget** |
 | Peer discovery (mDNS and beacon, same host) | < 1 s | ≤ 2 s | Same host only |
 | Memory during transfer | Bounded by design: ≤ 4 × 1 MiB chunks per stream per side | Constant | Not measured with a profiler yet |
 
@@ -35,9 +35,8 @@ blocking-pool task on each side, `open`/`rename` and, before ADR 0009, an
 1. Read buffers sized to the file (the sender used to allocate 1 MiB per
    read): 2.4 s → 1.6 s.
 2. No per-file `fsync` under 1 MiB (ADR 0009): 1.6 s → 0.95 s.
+3. Batch streams: up to 256 small files on one stream (ADR 0010):
+   0.95 s → 0.43 s.
 
-Still to try:
-
-1. Pack many small files into one data stream (a framed sequence of items),
-   so the per-file cost is a few bytes, not a stream and a task.
-2. Acknowledge items in batches.
+Still to try: acknowledge items in batches, and measure on a real disk and
+LAN, where the per-file `create`/`rename` cost may differ a lot from this VM.

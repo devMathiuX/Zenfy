@@ -26,6 +26,8 @@ pub mod cap {
     pub const ZSTD: u16 = 2;
     /// Clipboard items.
     pub const CLIPBOARD: u16 = 3;
+    /// Batch data streams: many small files on one stream (PROTOCOL.md §7.1).
+    pub const BATCH: u16 = 4;
 }
 
 /// Why a session or item was cancelled. Unknown codes are kept as-is.
@@ -330,6 +332,9 @@ impl Message {
                     check_extensions(&item.ext)?;
                     if !ids.insert(item.id) {
                         return Err("duplicate item id");
+                    }
+                    if item.id == crate::BATCH_STREAM_ID {
+                        return Err("reserved item id");
                     }
                     if item.rel_path.len() > MAX_PATH_LEN {
                         return Err("path too long");

@@ -12,8 +12,8 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 use zenfy_proto::path::{sanitize, with_collision_suffix};
 use zenfy_proto::{
-    Answer, DeviceId, ItemAck, ItemKind, Message, OfferItem, STREAM_HEADER_LEN, StreamHeader,
-    cancel_reason, cap,
+    Answer, BATCH_MAX_FILE, BATCH_STREAM_ID, DeviceId, ItemAck, ItemKind, Message, OfferItem,
+    STREAM_HEADER_LEN, StreamHeader, cancel_reason, cap,
 };
 
 use crate::CHUNK_SIZE;
@@ -259,7 +259,6 @@ async fn run<D: Delegate>(
     let bytes = Arc::new(AtomicU64::new(0));
     let rename_lock = Arc::new(tokio::sync::Mutex::new(()));
     let dirs = Arc::new(DirCache::default());
-    let mut streams_left = plans.len();
     let mut data: JoinSet<Result<(), SessionError>> = JoinSet::new();
     let mut finals: JoinSet<(u32, Result<PathBuf, u16>)> = JoinSet::new();
 
@@ -300,9 +299,10 @@ async fn run<D: Delegate>(
                 Message::Cancel(c) => return Err(SessionError::Cancelled { reason: c.reason, by_peer: true }),
                 _ => return Err(SessionError::Protocol("unexpected message".into())),
             },
-            stream = conn.accept_uni(), if streams_left > 0 => {
+            // A batch stream carries many items, so the stream count is not
+            // known up front: accept until SessionDone.
+            stream = conn.accept_uni() => {
                 let stream = stream.map_err(SessionError::from_conn)?;
-                streams_left -= 1;
                 data.spawn(recv_file(stream, plans.clone(), dirs.clone(), dest.clone(), delegate.clone(), bytes.clone()));
             }
             Some(joined) = data.join_next(), if !data.is_empty() => {
@@ -398,6 +398,18 @@ async fn recv_file<D: Delegate>(
         .await
         .map_err(SessionError::from_read_exact)?;
     let header = StreamHeader::decode(&header);
+    if header.item_id == BATCH_STREAM_ID {
+        return recv_batch(
+            stream,
+            header.offset,
+            &plans,
+            &dirs,
+            &dest,
+            &*delegate,
+            &bytes,
+        )
+        .await;
+    }
     let plan = plans
         .get(&header.item_id)
         .ok_or_else(|| SessionError::Protocol("stream for unknown item".into()))?;
@@ -468,6 +480,123 @@ async fn recv_file<D: Delegate>(
     }
     let _ = done_tx.send(written.map_err(SessionError::Io));
     Ok(())
+}
+
+/// One file of a batch stream, handed to the batch's blocking writer.
+struct BatchFile {
+    item_id: u32,
+    part: PathBuf,
+    mtime: Option<u64>,
+    data: Bytes,
+    done_tx: oneshot::Sender<Result<[u8; 32], SessionError>>,
+}
+
+/// Receives a batch stream (PROTOCOL.md §7.1): `count` records of
+/// `StreamHeader { item_id, offset: len }` followed by `len` bytes.
+async fn recv_batch<D: Delegate>(
+    mut stream: quinn::RecvStream,
+    count: u64,
+    plans: &HashMap<u32, Plan>,
+    dirs: &DirCache,
+    dest: &Path,
+    delegate: &D,
+    bytes: &AtomicU64,
+) -> Result<(), SessionError> {
+    if count == 0 || count > plans.len() as u64 {
+        return Err(SessionError::Protocol("bad batch length".into()));
+    }
+    let (tx, mut rx) = mpsc::channel::<BatchFile>(16);
+    let writer = tokio::task::spawn_blocking(move || {
+        while let Some(f) = rx.blocking_recv() {
+            let result = write_small(&f.part, f.mtime, &f.data).map_err(SessionError::Io);
+            let _ = f.done_tx.send(result);
+        }
+    });
+    let mut result = Ok(());
+    for _ in 0..count {
+        match recv_batch_record(&mut stream, plans, dirs, dest).await {
+            Ok(Some(file)) => {
+                let (item_id, n) = (file.item_id, file.data.len() as u64);
+                bytes.fetch_add(n, Ordering::Relaxed);
+                if tx.send(file).await.is_err() {
+                    break;
+                }
+                delegate.on_event(SessionEvent::Progress {
+                    item_id,
+                    done: n,
+                    total: n,
+                });
+            }
+            Ok(None) => {}
+            Err(e) => {
+                result = Err(e);
+                break;
+            }
+        }
+    }
+    drop(tx);
+    writer
+        .await
+        .map_err(|e| SessionError::Stream(e.to_string()))?;
+    result
+}
+
+/// Reads one record of a batch stream. `None` when its path was refused
+/// (the item is failed through its `done_tx`).
+async fn recv_batch_record(
+    stream: &mut quinn::RecvStream,
+    plans: &HashMap<u32, Plan>,
+    dirs: &DirCache,
+    dest: &Path,
+) -> Result<Option<BatchFile>, SessionError> {
+    let mut header = [0u8; STREAM_HEADER_LEN];
+    stream
+        .read_exact(&mut header)
+        .await
+        .map_err(SessionError::from_read_exact)?;
+    let header = StreamHeader::decode(&header);
+    let plan = plans
+        .get(&header.item_id)
+        .ok_or_else(|| SessionError::Protocol("batch record for unknown item".into()))?;
+    if plan.offset != 0 || header.offset != plan.size || plan.size > BATCH_MAX_FILE {
+        return Err(SessionError::Protocol("bad batch record length".into()));
+    }
+    let done_tx = plan
+        .done_tx
+        .lock()
+        .ok()
+        .and_then(|mut t| t.take())
+        .ok_or_else(|| SessionError::Protocol("duplicate stream".into()))?;
+    let len = usize::try_from(plan.size).map_err(|_| SessionError::Protocol("too big".into()))?;
+    let mut data = vec![0u8; len];
+    stream
+        .read_exact(&mut data)
+        .await
+        .map_err(SessionError::from_read_exact)?;
+    let parent = plan.part.parent().unwrap_or(dest);
+    if !dirs.ensure(dest, parent)? {
+        let _ = done_tx.send(Err(SessionError::Protocol(
+            "path escapes destination".into(),
+        )));
+        return Ok(None);
+    }
+    Ok(Some(BatchFile {
+        item_id: header.item_id,
+        part: plan.part.clone(),
+        mtime: plan.meta.mtime,
+        data: Bytes::from(data),
+        done_tx,
+    }))
+}
+
+/// Writes a small file in one go. Not fsynced (ADR 0009).
+fn write_small(part: &Path, mtime: Option<u64>, data: &[u8]) -> std::io::Result<[u8; 32]> {
+    let mut file = std::fs::File::create(part)?;
+    file.write_all(data)?;
+    if let Some(mtime) = mtime {
+        let _ = file.set_modified(UNIX_EPOCH + Duration::from_secs(mtime));
+    }
+    Ok(*blake3::hash(data).as_bytes())
 }
 
 /// Blocking writer: appends chunks to the partial file, hashing the whole file.
