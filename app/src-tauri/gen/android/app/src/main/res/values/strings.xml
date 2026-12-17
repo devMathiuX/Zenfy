@@ -1,4 +1,8 @@
 <resources>
-    <string name="app_name">"Zenfy"</string>
-    <string name="main_activity_title">"Zenfy"</string>
+    <string name="app_name">Zenfy</string>
+    <string name="main_activity_title">Zenfy</string>
+    <string name="service_channel">Ready to receive</string>
+    <string name="service_title">Zenfy is ready</string>
+    <string name="service_text">Nearby devices can send you files.</string>
+    <string name="service_quit">Quit</string>
 </resources>

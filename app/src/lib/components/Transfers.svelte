@@ -42,7 +42,9 @@
               <button class="small" onclick={() => api.cancel(s.id)}>{app.t("cancel")}</button>
             {:else}
               {#if s.lastPath}
-                <button class="small" onclick={() => s.lastPath && revealItemInDir(s.lastPath)}>{app.t("openFolder")}</button>
+                {#if !app.me?.mobile}
+                  <button class="small" onclick={() => s.lastPath && revealItemInDir(s.lastPath)}>{app.t("openFolder")}</button>
+                {/if}
               {/if}
               <button class="small" onclick={() => app.dismiss(s.id)} aria-label={app.t("dismiss")}>✕</button>
             {/if}

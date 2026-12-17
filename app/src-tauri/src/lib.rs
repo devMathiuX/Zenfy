@@ -7,7 +7,10 @@
 // Tauri commands receive `State` and arguments by value by design.
 #![allow(clippy::needless_pass_by_value)]
 
+#[cfg(target_os = "android")]
+mod android;
 mod events;
+mod shared;
 #[cfg(desktop)]
 mod tray;
 
@@ -41,6 +44,8 @@ struct SelfInfo {
     ips: Vec<String>,
     download_dir: String,
     version: String,
+    /// Phone or tablet: no folder picker, drag and drop or tray.
+    mobile: bool,
 }
 
 /// Errors are sent to the UI as plain strings; the UI shows its own wording.
@@ -63,6 +68,7 @@ fn self_info(app: AppHandle, state: State<'_, AppState>) -> SelfInfo {
             .collect(),
         download_dir: node.download_dir().to_string_lossy().into_owned(),
         version: app.package_info().version.to_string(),
+        mobile: cfg!(mobile),
     }
 }
 
@@ -73,6 +79,7 @@ fn peers(state: State<'_, AppState>) -> Vec<UiPeer> {
 
 #[tauri::command]
 async fn send_paths(
+    app: AppHandle,
     state: State<'_, AppState>,
     peer: String,
     paths: Vec<String>,
@@ -81,14 +88,33 @@ async fn send_paths(
     let node = state.node.clone();
     // Walking a large folder can take a while: keep it off the UI thread.
     tokio::task::spawn_blocking(move || {
+        // The Android picker returns content:// URIs; copy them to files.
+        #[cfg(target_os = "android")]
+        let paths = android::import(&app, paths)?;
+        #[cfg(not(target_os = "android"))]
+        let _ = &app;
         node.send_paths(
             Target::Peer(id),
             paths.into_iter().map(PathBuf::from).collect(),
         )
+        .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())
+}
+
+/// Files or text shared to Zenfy from another app, once. Empty on desktop.
+#[tauri::command]
+async fn take_shared(app: AppHandle) -> CmdResult<shared::Shared> {
+    #[cfg(target_os = "android")]
+    return tokio::task::spawn_blocking(move || android::take_shared(&app))
+        .await
+        .map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(shared::Shared::default())
+    }
 }
 
 #[tauri::command]
@@ -239,6 +265,14 @@ async fn pump(app: AppHandle, mut rx: tokio::sync::mpsc::UnboundedReceiver<zenfy
             rx.recv().await
         };
         let Some(event) = event else { break };
+        #[cfg(target_os = "android")]
+        if let zenfy_core::Event::ItemCompleted {
+            path: Some(path), ..
+        } = &event
+        {
+            let root = app.state::<AppState>().node.download_dir();
+            android::publish(&app, root, path.clone());
+        }
         for e in c.push(event) {
             let _ = app.emit(EVENT, e);
         }
@@ -304,9 +338,12 @@ fn system_lang() -> zenfy_core::names::Lang {
 /// If the webview cannot start; there is nothing useful to show then.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::init());
+    builder
         .setup(|app| {
             start_node(app.handle())?;
             #[cfg(desktop)]
@@ -328,6 +365,7 @@ pub fn run() {
             self_info,
             peers,
             send_paths,
+            take_shared,
             send_text,
             accept,
             decline,

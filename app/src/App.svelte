@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { onMount } from "svelte";
-  import { api, type Peer } from "./lib/api";
+  import { api, type Peer, type Shared } from "./lib/api";
   import { app, type View } from "./lib/state.svelte";
   import History from "./lib/components/History.svelte";
   import Nearby from "./lib/components/Nearby.svelte";
@@ -14,6 +14,35 @@
 
   let picked = $state<Peer | null>(null);
   let hover = $state<string | null>(null);
+  // Files or text shared from another app, waiting for a device to be picked.
+  let shared = $state<Shared | null>(null);
+
+  async function checkShared() {
+    try {
+      const s = await api.takeShared();
+      if (s.paths.length > 0 || s.text) {
+        shared = s;
+        app.view = "nearby";
+      }
+    } catch {
+      app.showToast(app.t("fail.other"));
+    }
+  }
+
+  async function pickPeer(peer: Peer) {
+    const s = shared;
+    if (!s) {
+      picked = peer;
+      return;
+    }
+    shared = null;
+    try {
+      const session = s.paths.length > 0 ? await api.sendPaths(peer.id, s.paths) : await api.sendText(peer.id, s.text ?? "");
+      app.noteSend(session, peer);
+    } catch {
+      app.showToast(app.t("fail.other"));
+    }
+  }
 
   // Which device card is under a drop point (physical pixels from Tauri).
   function peerAt(x: number, y: number): Peer | null {
@@ -27,6 +56,12 @@
   onMount(() => {
     app.init();
     document.documentElement.lang = app.lang;
+    // A share opens or resumes the app; look for it on start and on return.
+    checkShared();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkShared();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     // Drop files only on the Nearby screen.
     const off = getCurrentWebview().onDragDropEvent(async (e) => {
       const p = e.payload;
@@ -45,6 +80,7 @@
       }
     });
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       off.then((f) => f());
     };
   });
@@ -65,7 +101,13 @@
 <main>
   <div class="home">
     {#if app.view === "nearby"}
-      <Nearby {hover} onpick={(p) => (picked = p)} />
+      {#if shared}
+        <div class="share" role="status">
+          <span>{shared.paths.length > 0 ? app.t("shareFiles", { count: shared.paths.length }) : app.t("shareText")}</span>
+          <button onclick={() => (shared = null)}>{app.t("cancel")}</button>
+        </div>
+      {/if}
+      <Nearby {hover} onpick={pickPeer} />
     {:else if app.view === "history"}
       <History />
     {:else}
@@ -136,6 +178,16 @@
       border-top: 1px solid var(--border);
       max-height: 45vh;
     }
+  }
+  .share {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 1rem 1rem 0;
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--zen-jade) 14%, transparent);
   }
   .toast {
     position: fixed;

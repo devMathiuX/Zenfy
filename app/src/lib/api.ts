@@ -18,6 +18,14 @@ export interface SelfInfo {
   ips: string[];
   downloadDir: string;
   version: string;
+  /** Phone or tablet: no folder picker, drag and drop or "show in folder". */
+  mobile: boolean;
+}
+
+/** Files or text shared to Zenfy from another app (Android). */
+export interface Shared {
+  paths: string[];
+  text: string | null;
 }
 
 export interface OfferItem {
@@ -121,6 +129,7 @@ export const api = {
   peers: () => invoke<Peer[]>("peers"),
   sendPaths: (peer: string, paths: string[]) => invoke<number>("send_paths", { peer, paths }),
   sendText: (peer: string, text: string) => invoke<number>("send_text", { peer, text }),
+  takeShared: () => invoke<Shared>("take_shared"),
   accept: (session: number) => invoke<void>("accept", { session }),
   decline: (session: number) => invoke<void>("decline", { session }),
   confirmPairing: (session: number, matches: boolean) =>

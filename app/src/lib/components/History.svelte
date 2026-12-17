@@ -85,7 +85,9 @@
             {/if}
             {#if e.direction === "received" && e.items.find((i) => i.path)}
               {@const path = e.items.find((i) => i.path)?.path}
-              <button class="small" onclick={() => path && revealItemInDir(path)}>{app.t("openFolder")}</button>
+              {#if !app.me?.mobile}
+                <button class="small" onclick={() => path && revealItemInDir(path)}>{app.t("openFolder")}</button>
+              {/if}
             {/if}
           </div>
         </li>
