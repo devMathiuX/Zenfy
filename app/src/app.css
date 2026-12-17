@@ -77,8 +77,8 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* Android draws edge to edge: keep clear of the status and navigation bars.
-     Zero on desktop. */
+  /* Zero on desktop and Android (MainActivity pads the WebView there); kept
+     for webviews that report insets, such as iOS. */
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }

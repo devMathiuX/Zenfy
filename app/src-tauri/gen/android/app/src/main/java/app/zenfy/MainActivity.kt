@@ -9,6 +9,8 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   // Wi-Fi drivers drop multicast packets unless an app holds this lock, which
@@ -20,6 +22,17 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // Edge to edge is forced from Android 15, and the WebView reports no
+    // safe-area insets to CSS, so keep the page clear of the system bars here.
+    val content = findViewById<android.view.View>(android.R.id.content)
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+      val bars = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+          WindowInsetsCompat.Type.ime(),
+      )
+      view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
     val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     multicastLock = wifi.createMulticastLock("zenfy-discovery").apply {
       setReferenceCounted(false)

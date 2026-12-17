@@ -4,7 +4,8 @@
 set -euo pipefail
 apk=$(find app/src-tauri/gen/android/app/build/outputs/apk -name '*debug*.apk' | head -n 1)
 mkdir -p smoke
-adb install -r "$apk"
+# -g grants runtime permissions (notifications) so the screenshot shows the app.
+adb install -r -g "$apk"
 adb logcat -c
 adb shell am start -W -n app.zenfy/.MainActivity | tee smoke/am-start.txt
 sleep 25
