@@ -3,9 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{mpsc, oneshot};
 use zenfy_crypto::{Identity, PairingCode};
@@ -19,6 +20,7 @@ use zenfy_transfer::{
     SessionOutcome, Tuning,
 };
 
+use crate::history::{self, Direction, HistoryEntry, HistoryItem};
 use crate::names::{Lang, default_name};
 use crate::store::{self, TrustState, TrustStore};
 
@@ -228,6 +230,9 @@ pub enum NodeError {
     /// No session with that ID is waiting for an answer.
     #[error("no pending decision for that session")]
     NoPending,
+    /// A setting or argument was rejected.
+    #[error("invalid {0}")]
+    InvalidSetting(&'static str),
 }
 
 enum OfferAnswer {
@@ -243,7 +248,11 @@ enum Pending {
 
 struct Inner {
     identity: Arc<Identity>,
-    local: LocalInfo,
+    local: Mutex<LocalInfo>,
+    download_dir: Mutex<PathBuf>,
+    auto_accept: AtomicBool,
+    /// Per-session bookkeeping for the history.
+    records: Mutex<HashMap<SessionId, Record>>,
     config: Config,
     endpoint: Endpoint,
     port: u16,
@@ -255,6 +264,15 @@ struct Inner {
     discovery: Mutex<Option<Discovery>>,
     next: AtomicU64,
     events: mpsc::UnboundedSender<Event>,
+}
+
+/// What a running session will write to the history when it ends.
+#[derive(Default)]
+struct Record {
+    peer_id: Option<DeviceId>,
+    peer_name: String,
+    items: Vec<HistoryItem>,
+    roots: Vec<PathBuf>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -304,7 +322,10 @@ impl Node {
         let trust = TrustStore::open(&config.data_dir);
         let inner = Arc::new(Inner {
             identity: identity.clone(),
-            local,
+            local: Mutex::new(local),
+            download_dir: Mutex::new(config.download_dir.clone()),
+            auto_accept: AtomicBool::new(config.auto_accept_trusted),
+            records: Mutex::new(HashMap::new()),
             endpoint,
             port,
             trust: Mutex::new(trust),
@@ -318,21 +339,7 @@ impl Node {
             config,
         });
         let node = Self { inner };
-
-        if node.inner.config.discovery {
-            let ann = Announcement {
-                name,
-                dtype: node.inner.config.dtype,
-                port,
-            };
-            match Discovery::start(identity, &ann, &zenfy_discovery::Options::default()) {
-                Ok((d, events)) => {
-                    *lock(&node.inner.discovery) = Some(d);
-                    tokio::spawn(forward_discovery(node.clone(), events));
-                }
-                Err(e) => tracing::warn!("discovery unavailable: {e}"),
-            }
-        }
+        node.start_discovery(name);
         tokio::spawn(accept_loop(node.clone()));
         Ok((node, rx))
     }
@@ -351,8 +358,127 @@ impl Node {
 
     /// This device's name.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.inner.local.name
+    pub fn name(&self) -> String {
+        lock(&self.inner.local).name.clone()
+    }
+
+    /// Renames this device: saved to settings and announced again on the LAN.
+    ///
+    /// # Errors
+    /// Fails if the name is empty, longer than 64 bytes or has control
+    /// characters, or settings can't be saved.
+    pub fn set_name(&self, name: &str) -> Result<(), NodeError> {
+        let name = name.trim();
+        if name.is_empty() || name.len() > 64 || name.chars().any(char::is_control) {
+            return Err(NodeError::InvalidSetting("device name"));
+        }
+        name.clone_into(&mut lock(&self.inner.local).name);
+        self.update_settings(|s| s.device_name = Some(name.to_owned()))?;
+        if let Some(mut d) = lock(&self.inner.discovery).take() {
+            d.stop();
+        }
+        self.start_discovery(name.to_owned());
+        Ok(())
+    }
+
+    /// Where received files go.
+    #[must_use]
+    pub fn download_dir(&self) -> PathBuf {
+        lock(&self.inner.download_dir).clone()
+    }
+
+    /// Changes where received files go (from the next transfer on) and saves it.
+    ///
+    /// # Errors
+    /// Fails if the folder can't be created or settings can't be saved.
+    pub fn set_download_dir(&self, dir: PathBuf) -> Result<(), NodeError> {
+        std::fs::create_dir_all(&dir)?;
+        lock(&self.inner.download_dir).clone_from(&dir);
+        self.update_settings(|s| s.download_dir = Some(dir))
+    }
+
+    /// Whether trusted devices marked auto-accept skip the prompt.
+    #[must_use]
+    pub fn auto_accept_trusted(&self) -> bool {
+        self.inner.auto_accept.load(Ordering::Relaxed)
+    }
+
+    /// Turns auto-accept for trusted devices on or off and saves it.
+    ///
+    /// # Errors
+    /// Fails if settings can't be saved.
+    pub fn set_auto_accept_trusted(&self, on: bool) -> Result<(), NodeError> {
+        self.inner.auto_accept.store(on, Ordering::Relaxed);
+        self.update_settings(|s| s.auto_accept_trusted = Some(on))
+    }
+
+    /// Past transfers, newest first.
+    #[must_use]
+    pub fn history(&self) -> Vec<HistoryEntry> {
+        history::load(&self.inner.config.data_dir)
+    }
+
+    /// Deletes the transfer history.
+    ///
+    /// # Errors
+    /// Fails if the file can't be written.
+    pub fn clear_history(&self) -> Result<(), NodeError> {
+        Ok(history::clear(&self.inner.config.data_dir)?)
+    }
+
+    /// Collects files and folders from disk and sends them. The paths are
+    /// kept in the history so the transfer can be sent again. Blocks while it
+    /// walks the folders: call it from a blocking-friendly context.
+    ///
+    /// # Errors
+    /// Fails if a path can't be read, nothing is left to send, or the target
+    /// is unknown.
+    pub fn send_paths(&self, target: Target, roots: Vec<PathBuf>) -> Result<SessionId, NodeError> {
+        let mut items = Vec::new();
+        for root in &roots {
+            items.append(&mut zenfy_transfer::collect_items(root)?);
+        }
+        if items.is_empty() {
+            return Err(NodeError::InvalidSetting("selection: nothing to send"));
+        }
+        let session = self.send(target, items)?;
+        if let Some(r) = lock(&self.inner.records).get_mut(&session) {
+            r.roots = roots;
+        }
+        Ok(session)
+    }
+
+    fn update_settings(&self, f: impl FnOnce(&mut store::Settings)) -> Result<(), NodeError> {
+        let dir = &self.inner.config.data_dir;
+        let mut settings = store::load_settings(dir);
+        f(&mut settings);
+        Ok(store::save_settings(dir, &settings)?)
+    }
+
+    fn local(&self) -> LocalInfo {
+        lock(&self.inner.local).clone()
+    }
+
+    fn start_discovery(&self, name: String) {
+        if !self.inner.config.discovery {
+            return;
+        }
+        let ann = Announcement {
+            name,
+            dtype: self.inner.config.dtype,
+            port: self.inner.port,
+        };
+        match Discovery::start(
+            self.inner.identity.clone(),
+            &ann,
+            &zenfy_discovery::Options::default(),
+        ) {
+            Ok((d, events)) => {
+                *lock(&self.inner.discovery) = Some(d);
+                tokio::spawn(forward_discovery(self.clone(), events));
+            }
+            Err(e) => tracing::warn!("discovery unavailable: {e}"),
+        }
     }
 
     /// The bound QUIC port.
@@ -418,6 +544,17 @@ impl Node {
             Target::Uri(u) => (vec![u.addr], Some(u.fingerprint), Some(u.id)),
         };
         let session = self.next_session();
+        let peer_name = expect_id
+            .and_then(|id| lock(&self.inner.peers).get(&id).map(|p| p.name.clone()))
+            .unwrap_or_default();
+        let record = Record {
+            peer_id: expect_id,
+            peer_name,
+            items: items.iter().map(history_item).collect(),
+            roots: Vec::new(),
+        };
+        lock(&self.inner.records).insert(session, record);
+        let item_count = items.len();
         let (canceller, cancel_rx) = Canceller::new();
         lock(&self.inner.cancels).insert(session, canceller);
         let node = self.clone();
@@ -445,7 +582,7 @@ impl Node {
                     session,
                     qr_verified: pin.is_some(),
                 });
-                let mut opts = SendOptions::new(node.inner.local.clone());
+                let mut opts = SendOptions::new(node.local());
                 opts.parallel = node.inner.config.parallel;
                 opts.cancel = Some(cancel_rx);
                 zenfy_transfer::send(&conn, items, opts, delegate)
@@ -456,7 +593,7 @@ impl Node {
                     })
             }
             .await;
-            node.finish(session, Role::Sender, result);
+            node.finish(session, Role::Sender, item_count, result);
         });
         Ok(session)
     }
@@ -540,6 +677,7 @@ impl Node {
     }
 
     fn emit(&self, e: Event) {
+        self.note(&e);
         let _ = self.inner.events.send(e);
     }
 
@@ -547,10 +685,15 @@ impl Node {
         &self,
         session: SessionId,
         role: Role,
+        item_count: usize,
         result: Result<SessionOutcome, (String, FailureKind)>,
     ) {
         lock(&self.inner.cancels).remove(&session);
         lock(&self.inner.pending).remove(&session);
+        let record = lock(&self.inner.records)
+            .remove(&session)
+            .unwrap_or_default();
+        self.record_history(role, item_count, record, &result);
         match result {
             Ok(outcome) => self.emit(Event::SessionDone {
                 session,
@@ -563,6 +706,112 @@ impl Node {
                 error,
                 kind,
             }),
+        }
+    }
+}
+
+impl Node {
+    /// Writes a finished session to the history. Receive sessions that never
+    /// reached an offer (a busy or refused connection) are not recorded.
+    fn record_history(
+        &self,
+        role: Role,
+        item_count: usize,
+        record: Record,
+        result: &Result<SessionOutcome, (String, FailureKind)>,
+    ) {
+        if role == Role::Receiver && record.items.is_empty() && result.is_err() {
+            return;
+        }
+        let (peer_id, peer_name) = match result {
+            Ok(o) => (Some(o.peer.id), o.peer.name.clone()),
+            Err(_) => (record.peer_id, record.peer_name),
+        };
+        let ok = result.as_ref().ok();
+        let entry = HistoryEntry {
+            time: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs()),
+            direction: match role {
+                Role::Sender => Direction::Sent,
+                Role::Receiver => Direction::Received,
+            },
+            peer_id: peer_id.map(|id| id.to_string()),
+            peer_name,
+            items: record.items,
+            item_count: item_count.max(ok.map_or(0, |o| o.completed.len() + o.failed.len())),
+            completed: ok.map_or(0, |o| o.completed.len()),
+            failed: ok.map_or(0, |o| o.failed.len()),
+            bytes: ok.map_or(0, |o| o.bytes),
+            failure: result.as_ref().err().map(|(_, k)| k.as_str().to_owned()),
+            roots: record.roots,
+        };
+        if let Err(e) = history::append(&self.inner.config.data_dir, entry) {
+            tracing::warn!("could not save history: {e}");
+        }
+    }
+
+    /// Updates history bookkeeping from an event about to be emitted.
+    fn note(&self, e: &Event) {
+        match e {
+            Event::IncomingOffer {
+                session,
+                peer,
+                items,
+                ..
+            } => {
+                let record = Record {
+                    peer_id: Some(peer.id),
+                    peer_name: peer.name.clone(),
+                    items: items
+                        .iter()
+                        .map(|i| HistoryItem {
+                            name: i.rel_path.clone(),
+                            size: i.size,
+                            path: None,
+                        })
+                        .collect(),
+                    roots: Vec::new(),
+                };
+                lock(&self.inner.records).insert(*session, record);
+            }
+            Event::ItemCompleted {
+                session,
+                item_id,
+                path: Some(path),
+            } => {
+                if let Some(item) = lock(&self.inner.records)
+                    .get_mut(session)
+                    .and_then(|r| r.items.get_mut(*item_id as usize))
+                {
+                    item.path = Some(path.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn history_item(i: &SendItem) -> HistoryItem {
+    HistoryItem {
+        name: i.rel_path.clone(),
+        size: i.size,
+        path: None,
+    }
+}
+
+impl FailureKind {
+    /// Stable camelCase name, used in the history and by the UI.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Declined => "declined",
+            Self::Cancelled => "cancelled",
+            Self::PairingFailed => "pairingFailed",
+            Self::Unreachable => "unreachable",
+            Self::IdentityMismatch => "identityMismatch",
+            Self::Incompatible => "incompatible",
+            Self::Other => "other",
         }
     }
 }
@@ -666,10 +915,7 @@ async fn accept_loop(node: Node) {
                 session,
                 qr_verified: false,
             });
-            let mut opts = ReceiveOptions::new(
-                node.inner.local.clone(),
-                node.inner.config.download_dir.clone(),
-            );
+            let mut opts = ReceiveOptions::new(node.local(), node.download_dir());
             opts.cancel = Some(cancel_rx);
             let result = zenfy_transfer::receive(&conn, opts, delegate)
                 .await
@@ -678,7 +924,10 @@ async fn accept_loop(node: Node) {
                     (e.to_string(), kind)
                 });
             lock(&node.inner.receiving_from).remove(&from);
-            node.finish(session, Role::Receiver, result);
+            let offered = lock(&node.inner.records)
+                .get(&session)
+                .map_or(0, |r| r.items.len());
+            node.finish(session, Role::Receiver, offered, result);
         });
     }
 }
@@ -758,7 +1007,7 @@ impl Delegate for NodeDelegate {
         let all: Vec<u32> = items.iter().filter(|i| i.path_ok).map(|i| i.id).collect();
         let verified = self.trust_state(peer) == TrustState::Trusted;
         if verified
-            && self.node.inner.config.auto_accept_trusted
+            && self.node.auto_accept_trusted()
             && lock(&self.node.inner.trust).auto_accept(peer.id)
         {
             return OfferDecision::Accept(all);

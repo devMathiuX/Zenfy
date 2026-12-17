@@ -2,10 +2,17 @@
 
 import { api, type Peer, type SelfInfo, type ZenfyEvent } from "./api";
 import { detectLang, translate, type Key, type Lang } from "./i18n";
+import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { applyEvent, emptyTransfers, type Transfers } from "./transfers";
 
+export type View = "nearby" | "history" | "settings";
+
 class AppState {
-  lang = $state<Lang>(detectLang(navigator.languages));
+  prefs = $state<Prefs>(loadPrefs());
+  lang = $derived<Lang>(
+    this.prefs.lang === "system" ? detectLang(navigator.languages) : this.prefs.lang,
+  );
+  view = $state<View>("nearby");
   me = $state<SelfInfo | null>(null);
   peers = $state<Peer[]>([]);
   transfers = $state<Transfers>(emptyTransfers());
@@ -13,7 +20,15 @@ class AppState {
 
   t = (key: Key, vars: Record<string, string | number> = {}) => translate(this.lang, key, vars);
 
+  setPrefs(p: Prefs) {
+    this.prefs = p;
+    savePrefs(p);
+    applyTheme(p.theme);
+    document.documentElement.lang = this.lang;
+  }
+
   async init() {
+    applyTheme(this.prefs.theme);
     await api.onEvent((e) => this.handle(e));
     this.me = await api.selfInfo();
     this.peers = await api.peers();

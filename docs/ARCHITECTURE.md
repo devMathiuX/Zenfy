@@ -79,6 +79,14 @@ Svelte UI (app/src)          Tauri shell (app/src-tauri)         zenfy-core
   so many small files don't flood the webview. No timer runs while idle.
 - UI state is a pure reducer (`app/src/lib/transfers.ts`) plus Svelte 5
   runes; all text comes from `app/src/lib/i18n.ts` (English and Spanish).
+- Settings that the core needs (device name, save folder, auto-accept) live
+  in `settings.json` and are changed through `Node` setters, which apply them
+  at once (a rename re-announces the device). UI-only preferences (theme,
+  language) live in the webview's `localStorage`.
+- The core writes `history.json` when a session ends: newest first, at most
+  200 entries and 50 item names each. Sent entries keep the picked paths for
+  "Send again".
+- Closing the window hides it to the tray; receiving stays on.
 - See ADR 0011.
 
 ## Decisions

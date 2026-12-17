@@ -26,8 +26,9 @@
   color-scheme: light dark;
 }
 
+/* Dark: follows the system unless the user picked a theme (data-theme). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: var(--zen-ink);
     --surface: #18262a;
     --text: var(--zen-paper);
@@ -37,6 +38,22 @@
     --error: var(--zen-error-dark);
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 30%);
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: var(--zen-ink);
+  --surface: #18262a;
+  --text: var(--zen-paper);
+  --muted: #a7b6b4;
+  --border: #2b3c40;
+  --accent-text: var(--zen-jade);
+  --error: var(--zen-error-dark);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 30%);
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 * {
@@ -57,6 +74,9 @@ body {
 
 #app {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 button {
@@ -83,6 +103,19 @@ button.primary {
 
 button.primary:hover {
   background: #36c2a8;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:disabled:hover {
+  border-color: var(--border);
+}
+
+button.primary:disabled:hover {
+  background: var(--zen-jade);
 }
 
 button.danger {
