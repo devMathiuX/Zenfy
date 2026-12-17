@@ -67,9 +67,9 @@ should do better on startup and similar on memory.
 
 | Metric | Linux (ubuntu-22.04) | Windows (windows-latest) | macOS (macos-15, universal) | Budget |
 |---|---|---|---|---|
-| Installer | `.deb` 3.2 MiB, `.rpm` 3.2 MiB, AppImage 78 MiB | see job summary (size step fixed in this PR) | `.dmg` 5.2 MiB | ≤ 10 MB |
+| Installer | `.deb` 3.2 MiB, `.rpm` 3.2 MiB, AppImage 78 MiB | NSIS `.exe` 2.0 MiB, `.msi` 2.7 MiB | `.dmg` 5.2 MiB | ≤ 10 MB |
 | Launch to window | 511 ms (Xvfb, local VM) | 97 ms (window handle; the page paints later) | 2,680 ms (includes `open` and AppleScript polling) | ≤ 500 ms |
-| Idle memory | ≈ 70 MiB private | 97 MiB private (app + 6 WebView2 processes), 308 MiB working set | 136 MiB RSS (app + WebKit) | ≤ 60 MB |
+| Idle memory | ≈ 70 MiB private | 97–101 MiB private (app + 6 WebView2 processes), 308 MiB working set | 136 MiB RSS (app + WebKit) | ≤ 60 MB |
 | Idle CPU | 0 % | 0.3 % | 0.1 % | ≈ 0 % |
 
 **Memory is over budget on every OS.** Most of it is the system webview
