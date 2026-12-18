@@ -4,6 +4,7 @@ import { api, type Peer, type SelfInfo, type ZenfyEvent } from "./api";
 import { detectLang, translate, type Key, type Lang } from "./i18n";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { applyEvent, emptyTransfers, type Transfers } from "./transfers";
+import { findUpdate, type UpdateInfo } from "./update";
 
 export type View = "nearby" | "history" | "settings";
 
@@ -17,6 +18,8 @@ class AppState {
   peers = $state<Peer[]>([]);
   transfers = $state<Transfers>(emptyTransfers());
   toast = $state<string | null>(null);
+  /** A newer version, shown in the update pop-up until dismissed. */
+  update = $state<UpdateInfo | null>(null);
 
   t = (key: Key, vars: Record<string, string | number> = {}) => translate(this.lang, key, vars);
 
@@ -32,6 +35,20 @@ class AppState {
     await api.onEvent((e) => this.handle(e));
     this.me = await api.selfInfo();
     this.peers = await api.peers();
+    // Look for a new version shortly after start, without slowing it down.
+    setTimeout(() => void this.checkUpdate(false), 5000);
+  }
+
+  /** Looks for a new version. `manual`: the user asked, so say when there is none. */
+  async checkUpdate(manual: boolean) {
+    if (!this.me) return;
+    try {
+      const u = await findUpdate(this.me.version, this.me.mobile);
+      if (u) this.update = u;
+      else if (manual) this.showToast(this.t("upToDate"));
+    } catch {
+      if (manual) this.showToast(this.t("updateCheckFailed"));
+    }
   }
 
   handle(e: ZenfyEvent) {

@@ -11,6 +11,7 @@
   import SendDialog from "./lib/components/SendDialog.svelte";
   import TextDialog from "./lib/components/TextDialog.svelte";
   import Transfers from "./lib/components/Transfers.svelte";
+  import UpdateDialog from "./lib/components/UpdateDialog.svelte";
 
   let picked = $state<Peer | null>(null);
   let hover = $state<string | null>(null);
@@ -127,6 +128,8 @@
   <TextDialog entry={text} index={0} />
 {:else if picked}
   <SendDialog peer={picked} onclose={() => (picked = null)} />
+{:else if app.update}
+  <UpdateDialog update={app.update} />
 {/if}
 
 {#if app.toast}
