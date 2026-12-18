@@ -17,8 +17,24 @@ All notable changes to Zenfy. The format follows
 - iOS app (simulator-tested): saves to Files → On My iPhone → Zenfy.
 - Release workflow, download page and signed in-app updates (ADR 0017).
 - Unsigned iOS IPA in CI for sideloading.
+- Phones can send photos and videos straight from the photo library
+  (iPhone) or gallery (Android), and photos and videos received on an iPhone
+  are also added to Photos.
+- Trusted devices show a check mark on the nearby screen.
 
 ### Fixed
+- Sending files from an iPhone failed every time: the picker gives file://
+  URLs, which are now read as paths.
+- Devices no longer swap places on the nearby screen: mDNS and the beacon
+  report each device separately and are now merged instead of replacing each
+  other, and devices keep a fixed order.
+- Sending to a device that announced several addresses could wait 5 seconds
+  per unreachable address before trying the next; addresses now race, and the
+  one that worked is tried first next time.
+- Renaming a trusted device keeps it trusted, and the trust list shows the
+  new name. A device that is renamed no longer disappears briefly.
+- Picking big files on a phone shows "Getting files ready…" instead of
+  looking stuck, and a failed send says why.
 - iPhones now show up on other devices: iOS announces Zenfy through Bonjour,
   because sideloaded builds can't send multicast themselves (ADR 0018).
 - iPhones are seen by Android and Windows even where their mDNS record isn't:

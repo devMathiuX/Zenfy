@@ -4,6 +4,7 @@ import { api, type Peer, type SelfInfo, type ZenfyEvent } from "./api";
 import { detectLang, translate, type Key, type Lang } from "./i18n";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { applyEvent, emptyTransfers, type Transfers } from "./transfers";
+import { sortPeers, upsertPeer } from "./peers";
 import { findUpdate, type UpdateInfo } from "./update";
 
 export type View = "nearby" | "history" | "settings";
@@ -16,6 +17,8 @@ class AppState {
   view = $state<View>("nearby");
   me = $state<SelfInfo | null>(null);
   peers = $state<Peer[]>([]);
+  /** IDs of trusted (paired) devices, for the badge on the device list. */
+  trusted = $state<Set<string>>(new Set());
   transfers = $state<Transfers>(emptyTransfers());
   toast = $state<string | null>(null);
   /** A newer version, shown in the update pop-up until dismissed. */
@@ -34,7 +37,8 @@ class AppState {
     applyTheme(this.prefs.theme);
     await api.onEvent((e) => this.handle(e));
     this.me = await api.selfInfo();
-    this.peers = await api.peers();
+    this.peers = sortPeers(await api.peers());
+    void this.refreshTrusted();
     // Look for a new version shortly after start, without slowing it down.
     setTimeout(() => void this.checkUpdate(false), 5000);
   }
@@ -51,13 +55,24 @@ class AppState {
     }
   }
 
+  /** Reloads which devices are trusted; call after pairing or untrusting. */
+  async refreshTrusted() {
+    try {
+      const s = await api.settings();
+      this.trusted = new Set(s.trusted.map((t) => t.id));
+    } catch {
+      // Keep the last known list.
+    }
+  }
+
   handle(e: ZenfyEvent) {
     if (e.type === "peerFound") {
-      this.peers = [...this.peers.filter((p) => p.id !== e.peer.id), e.peer];
+      this.peers = upsertPeer(this.peers, e.peer);
     } else if (e.type === "peerLost") {
       this.peers = this.peers.filter((p) => p.id !== e.id);
     } else if (e.type === "paired") {
       this.showToast(this.t("paired", { name: e.peer.name }));
+      void this.refreshTrusted();
     }
     this.transfers = applyEvent(this.transfers, e, performance.now());
   }

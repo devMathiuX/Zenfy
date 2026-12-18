@@ -25,3 +25,28 @@ pub fn advertise(app: &AppHandle, node: &Node) {
 pub fn status(app: &AppHandle) -> Option<String> {
     app.state::<ZenfyIos<Wry>>().status()
 }
+
+/// Photo and video extensions the Photos library takes.
+const PHOTO_EXT: &[&str] = &[
+    "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "dng",
+];
+const VIDEO_EXT: &[&str] = &["mov", "mp4", "m4v", "3gp"];
+
+/// Copies a received photo or video into Photos; other files are left alone.
+pub fn save_media(app: &AppHandle, path: &std::path::Path) {
+    let Some(ext) = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+    else {
+        return;
+    };
+    let video = VIDEO_EXT.contains(&ext.as_str());
+    if !video && !PHOTO_EXT.contains(&ext.as_str()) {
+        return;
+    }
+    let path = path.to_string_lossy().into_owned();
+    if let Err(e) = app.state::<ZenfyIos<Wry>>().save_to_photos(path, video) {
+        eprintln!("zenfy: save to Photos failed: {e}");
+    }
+}

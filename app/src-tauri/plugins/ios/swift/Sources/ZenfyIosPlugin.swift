@@ -6,10 +6,16 @@
 // needs NSBonjourServices and the local network permission.
 
 import Foundation
+import Photos
 import SwiftRs
 import Tauri
 import UIKit
 import WebKit
+
+struct SaveArgs: Decodable {
+  let path: String
+  let video: Bool
+}
 
 struct AdvertiseArgs: Decodable {
   let instance: String
@@ -67,6 +73,35 @@ class ZenfyIosPlugin: Plugin, NetServiceDelegate {
     let text = statusText
     statusLock.unlock()
     invoke.resolve(["status": text])
+  }
+
+  // Copies a received photo or video into the Photos library, so it shows
+  // up where people look for pictures, not only in Files. The file stays in
+  // Documents. Asks once for add-only access; if refused, nothing happens.
+  @objc public func saveToPhotos(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(SaveArgs.self)
+    invoke.resolve()
+    let url = URL(fileURLWithPath: args.path)
+    let save = {
+      PHPhotoLibrary.shared().performChanges({
+        if args.video {
+          PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+        } else {
+          PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+        }
+      }) { ok, error in
+        if !ok { Logger.info("zenfy: save to Photos failed: \(String(describing: error))") }
+      }
+    }
+    if #available(iOS 14, *) {
+      PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+        if status == .authorized || status == .limited { save() }
+      }
+    } else {
+      PHPhotoLibrary.requestAuthorization { status in
+        if status == .authorized { save() }
+      }
+    }
   }
 
   // Main queue only.

@@ -8,7 +8,7 @@ use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use tokio::sync::mpsc;
 use zenfy_proto::{DeviceId, MDNS_SERVICE_TYPE};
 
-use crate::{Announcement, DiscoveryError, DiscoveryEvent, peer_from_txt, txt_for};
+use crate::{Announcement, DiscoveryError, DiscoveryEvent, Source, peer_from_txt, txt_for};
 
 pub(crate) struct Mdns {
     daemon: ServiceDaemon,
@@ -123,11 +123,16 @@ fn spawn_browse(
                         _ => None,
                     }
                 }
-                ServiceEvent::ServiceRemoved(_, fullname) => by_name
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .remove(&fullname)
-                    .map(DiscoveryEvent::Lost),
+                ServiceEvent::ServiceRemoved(_, fullname) => {
+                    let mut names = by_name.lock().unwrap_or_else(PoisonError::into_inner);
+                    // A renamed device removes its old record after it
+                    // announced the new one: it is only gone when no record
+                    // for it is left.
+                    names
+                        .remove(&fullname)
+                        .filter(|id| !names.values().any(|v| v == id))
+                        .map(|id| DiscoveryEvent::Lost(id, Source::Mdns))
+                }
                 _ => None,
             };
             if let Some(ev) = out

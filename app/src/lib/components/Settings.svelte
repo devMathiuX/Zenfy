@@ -51,6 +51,7 @@
   async function forget(id: string) {
     await api.untrust(id);
     await load();
+    void app.refreshTrusted();
   }
 </script>
 

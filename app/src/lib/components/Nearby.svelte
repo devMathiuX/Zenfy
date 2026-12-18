@@ -48,8 +48,16 @@
         onclick={() => onpick(peer)}
         aria-label={app.t("sendTo", { name: peer.name })}
       >
-        <Avatar id={peer.id} type={peer.deviceType} size={60} />
+        <span class="avatar">
+          <Avatar id={peer.id} type={peer.deviceType} size={60} />
+          {#if app.trusted.has(peer.id)}
+            <span class="badge" title={app.t("trustedBadge")}>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+          {/if}
+        </span>
         <span class="name">{peer.name}</span>
+        {#if app.trusted.has(peer.id)}<span class="sr-only">{app.t("trustedBadge")}</span>{/if}
       </button>
     {/each}
   </div>
@@ -58,7 +66,7 @@
     {#if app.peers.length === 0}
       <p><strong>{app.t("lookingTitle")}</strong> {app.t("lookingBody")}</p>
     {:else}
-      <p class="muted">{app.t("tapToSend")}</p>
+      <p class="muted">{app.t(app.me?.mobile ? "tapToSendMobile" : "tapToSend")}</p>
     {/if}
     <button class="link" onclick={() => (showAddress = !showAddress)} aria-expanded={showAddress}>
       {showAddress ? app.t("hideAddress") : app.t("showAddress")}
@@ -161,6 +169,30 @@
   .peer.hover {
     background: color-mix(in srgb, var(--zen-jade) 14%, transparent);
     transform: translate(-50%, -50%) scale(1.06);
+  }
+  .avatar {
+    position: relative;
+    display: inline-grid;
+  }
+  .badge {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--zen-jade);
+    color: #fff;
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .name {
     font-weight: 600;

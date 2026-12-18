@@ -22,6 +22,7 @@ use zenfy_transfer::{
 
 use crate::history::{self, Direction, HistoryEntry, HistoryItem};
 use crate::names::{Lang, default_name};
+use crate::peers::{Change, PeerTable};
 use crate::store::{self, TrustState, TrustStore};
 
 /// Identifies one send or receive session within this node.
@@ -262,7 +263,7 @@ struct Inner {
     endpoint: Endpoint,
     port: u16,
     trust: Mutex<TrustStore>,
-    peers: Mutex<HashMap<DeviceId, DiscoveredPeer>>,
+    peers: Mutex<PeerTable>,
     pending: Mutex<HashMap<SessionId, Pending>>,
     cancels: Mutex<HashMap<SessionId, Canceller>>,
     receiving_from: Mutex<HashSet<DeviceId>>,
@@ -334,7 +335,7 @@ impl Node {
             endpoint,
             port,
             trust: Mutex::new(trust),
-            peers: Mutex::new(HashMap::new()),
+            peers: Mutex::new(PeerTable::default()),
             pending: Mutex::new(HashMap::new()),
             cancels: Mutex::new(HashMap::new()),
             receiving_from: Mutex::new(HashSet::new()),
@@ -533,8 +534,10 @@ impl Node {
     /// Devices currently seen on the network.
     #[must_use]
     pub fn peers(&self) -> Vec<DiscoveredPeer> {
-        let mut v: Vec<_> = lock(&self.inner.peers).values().cloned().collect();
-        v.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut v = lock(&self.inner.peers).all();
+        // By ID: the order (and so each device's place on screen) stays the
+        // same when a device is renamed or seen again.
+        v.sort_by_key(|p| p.id.to_string());
         v
     }
 
@@ -569,7 +572,6 @@ impl Node {
             Target::Peer(id) => {
                 let peer = lock(&self.inner.peers)
                     .get(id)
-                    .cloned()
                     .ok_or(NodeError::UnknownPeer)?;
                 (peer.addrs, None, Some(*id))
             }
@@ -578,7 +580,7 @@ impl Node {
         };
         let session = self.next_session();
         let peer_name = expect_id
-            .and_then(|id| lock(&self.inner.peers).get(&id).map(|p| p.name.clone()))
+            .and_then(|id| lock(&self.inner.peers).get(&id).map(|p| p.name))
             .unwrap_or_default();
         let record = Record {
             peer_id: expect_id,
@@ -597,7 +599,7 @@ impl Node {
                 role: Role::Sender,
             });
             let result = async {
-                let conn = connect_any(&node.inner.endpoint, &addrs, pin)
+                let (conn, addr) = connect_any(&node.inner.endpoint, &addrs, pin)
                     .await
                     .map_err(|e| (e, FailureKind::Unreachable))?;
                 if let Some(id) = expect_id
@@ -609,6 +611,9 @@ impl Node {
                         "a different device answered at that address".to_string(),
                         FailureKind::IdentityMismatch,
                     ));
+                }
+                if let Some(id) = expect_id {
+                    lock(&node.inner.peers).worked(id, addr);
                 }
                 let delegate = Arc::new(NodeDelegate {
                     node: node.clone(),
@@ -869,17 +874,42 @@ fn bind(identity: &Identity, config: &Config) -> Result<Endpoint, NodeError> {
     ))
 }
 
+/// How long one address may take to answer.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Head start each address gets before the next one is tried alongside it.
+const CONNECT_STAGGER: Duration = Duration::from_millis(250);
+
+/// Connects to the first address that answers. Addresses are tried in
+/// order, each starting [`CONNECT_STAGGER`] after the one before, and race:
+/// a dead address (an old IP, a VPN, an unscoped IPv6 link-local one) no
+/// longer costs a full timeout before the next is tried.
 async fn connect_any(
     ep: &Endpoint,
     addrs: &[SocketAddr],
     pin: Option<Fingerprint>,
-) -> Result<PeerConnection, String> {
+) -> Result<(PeerConnection, SocketAddr), String> {
+    let mut tries = tokio::task::JoinSet::new();
+    for (i, addr) in addrs.iter().copied().enumerate() {
+        let ep = ep.clone();
+        let delay = CONNECT_STAGGER * u32::try_from(i).unwrap_or(u32::MAX);
+        tries.spawn(async move {
+            tokio::time::sleep(delay).await;
+            match tokio::time::timeout(CONNECT_TIMEOUT, ep.connect(addr, pin)).await {
+                Ok(Ok(c)) => Ok((c, addr)),
+                Ok(Err(e)) => Err(e.to_string()),
+                Err(_) => Err(format!("{addr}: timed out")),
+            }
+        });
+    }
     let mut last = "no address".to_string();
-    for addr in addrs {
-        match tokio::time::timeout(Duration::from_secs(5), ep.connect(*addr, pin)).await {
-            Ok(Ok(c)) => return Ok(c),
-            Ok(Err(e)) => last = e.to_string(),
-            Err(_) => last = format!("{addr}: timed out"),
+    while let Some(done) = tries.join_next().await {
+        match done {
+            Ok(Ok(won)) => {
+                // Dropping the set aborts the slower attempts.
+                return Ok(won);
+            }
+            Ok(Err(e)) => last = e,
+            Err(e) => last = e.to_string(),
         }
     }
     Err(last)
@@ -917,8 +947,9 @@ async fn nudge_loop(inner: std::sync::Weak<Inner>) {
         tick.tick().await;
         let Some(inner) = inner.upgrade() else { return };
         let addrs: Vec<SocketAddr> = lock(&inner.peers)
-            .values()
-            .flat_map(|p| p.addrs.iter().copied())
+            .all()
+            .into_iter()
+            .flat_map(|p| p.addrs)
             .collect();
         for a in addrs {
             inner.endpoint.nudge(a);
@@ -928,21 +959,24 @@ async fn nudge_loop(inner: std::sync::Weak<Inner>) {
 
 async fn forward_discovery(node: Node, mut events: mpsc::Receiver<DiscoveryEvent>) {
     while let Some(ev) = events.recv().await {
-        match ev {
-            DiscoveryEvent::Found(p) => {
-                let changed = lock(&node.inner.peers).insert(p.id, p.clone()).as_ref() != Some(&p);
-                if changed {
-                    for a in &p.addrs {
-                        node.inner.endpoint.nudge(*a);
-                    }
-                    node.emit(Event::PeerFound(p));
+        let change = match ev {
+            DiscoveryEvent::Found(p) => lock(&node.inner.peers).found(p),
+            DiscoveryEvent::Lost(id, source) => lock(&node.inner.peers).lost(id, source),
+        };
+        match change {
+            Change::None => {}
+            Change::Found(p) => {
+                for a in &p.addrs {
+                    node.inner.endpoint.nudge(*a);
                 }
-            }
-            DiscoveryEvent::Lost(id) => {
-                if lock(&node.inner.peers).remove(&id).is_some() {
-                    node.emit(Event::PeerLost(id));
+                // Keep the trust list's name current when a trusted device
+                // is renamed. Trust is tied to the device's key, not its name.
+                if let Err(e) = lock(&node.inner.trust).rename(p.id, &p.name) {
+                    tracing::warn!("could not save trust store: {e}");
                 }
+                node.emit(Event::PeerFound(p));
             }
+            Change::Lost(id) => node.emit(Event::PeerLost(id)),
         }
     }
 }
@@ -1022,7 +1056,13 @@ impl NodeDelegate {
 impl Delegate for NodeDelegate {
     #[allow(clippy::unused_async_trait_impl)] // the trait is async for delegates that wait
     async fn on_peer(&self, role: Role, peer: &PeerInfo) -> PeerDecision {
-        match self.trust_state(peer) {
+        let state = self.trust_state(peer);
+        if state == TrustState::Trusted
+            && let Err(e) = lock(&self.node.inner.trust).rename(peer.id, &peer.name)
+        {
+            tracing::warn!("could not save trust store: {e}");
+        }
+        match state {
             TrustState::Changed => {
                 self.node.emit(Event::FingerprintChanged {
                     session: self.session,
@@ -1111,5 +1151,44 @@ impl Delegate for NodeDelegate {
             },
             SessionEvent::TextReceived { text, .. } => Event::TextReceived { session, text },
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    fn node() -> (Node, tempfile::TempDir) {
+        let data = tempfile::tempdir().unwrap();
+        let mut cfg = Config::new(data.path().join("d"), data.path().join("dl"));
+        cfg.discovery = false;
+        cfg.port = Some(0);
+        cfg.bind_ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let (node, _events) = Node::start(cfg).unwrap();
+        (node, data)
+    }
+
+    /// A dead address listed first no longer costs a full timeout.
+    #[tokio::test]
+    async fn connect_any_races_past_a_dead_address() {
+        let (a, _da) = node();
+        let (b, _db) = node();
+        // A UDP port nobody listens on: QUIC gets no answer and would wait.
+        let dead = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let dead_addr = dead.local_addr().unwrap();
+        let live = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), b.port());
+        let started = std::time::Instant::now();
+        let (conn, used) = connect_any(&a.inner.endpoint, &[dead_addr, live], None)
+            .await
+            .unwrap();
+        assert_eq!(used, live);
+        assert_eq!(conn.fingerprint.device_id(), b.device_id());
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }

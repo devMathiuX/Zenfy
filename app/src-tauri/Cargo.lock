@@ -5960,7 +5960,7 @@ dependencies = [
 
 [[package]]
 name = "zenfy-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -5972,6 +5972,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-zenfy-ios",
  "tokio",
+ "url",
  "zenfy-core",
 ]
 

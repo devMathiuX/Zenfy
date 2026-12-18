@@ -72,6 +72,34 @@ impl<R: Runtime> ZenfyIos<R> {
     }
 }
 
+#[derive(Serialize)]
+struct SavePayload {
+    path: String,
+    video: bool,
+}
+
+impl<R: Runtime> ZenfyIos<R> {
+    /// Adds a received photo (or video, if `video`) to the Photos library.
+    /// iOS asks the user once; the file stays where it was received.
+    ///
+    /// # Errors
+    /// Fails if the Swift side rejects the call.
+    pub fn save_to_photos(&self, path: String, video: bool) -> Result<(), String> {
+        let payload = SavePayload { path, video };
+        #[cfg(target_os = "ios")]
+        return self
+            .handle
+            .run_mobile_plugin::<serde::de::IgnoredAny>("saveToPhotos", payload)
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+        #[cfg(not(target_os = "ios"))]
+        {
+            let _ = payload;
+            Ok(())
+        }
+    }
+}
+
 #[cfg(target_os = "ios")]
 #[derive(serde::Deserialize)]
 struct StatusResponse {

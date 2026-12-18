@@ -1,6 +1,6 @@
 [package]
 name = "zenfy-app"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["devMathiuX"]
 description = "Zenfy desktop app"
 edition = "2024"
@@ -30,6 +30,8 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+# The iOS pickers return file:// URLs, not paths.
+url = "2"
 zenfy-core = { path = "../../crates/zenfy-core" }
 
 # Bonjour advertising through the system mDNS responder (ADR 0018).

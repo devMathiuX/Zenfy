@@ -13,6 +13,9 @@
 	<!-- iOS asks before an app talks to the local network. -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Zenfy finds nearby devices and sends files to them over your Wi-Fi.</string>
+	<!-- Received photos and videos are also added to Photos. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Zenfy adds photos and videos you receive to your library.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_zenfy._udp</string>
