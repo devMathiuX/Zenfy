@@ -109,6 +109,9 @@ jobs:
           assert n == 1, n
           open(p, "w").write(s)
           PY
+          # The Tauri build phase normally creates this folder; the UI itself
+          # is embedded in the Rust library.
+          mkdir -p assets
           xcodebuild -project zenfy-app.xcodeproj -scheme zenfy-app_iOS -configuration release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 20
