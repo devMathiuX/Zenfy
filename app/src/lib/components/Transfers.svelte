@@ -14,7 +14,7 @@
   }
 
   function line(s: Session) {
-    const name = s.peer?.name ?? app.t("someone");
+    const name = s.peer?.name || app.t("someone");
     if (s.status === "failed") return app.t(`fail.${s.failure ?? "other"}`, { name });
     if (s.status === "done") {
       const base = s.role === "sender" ? app.t("sent") : app.t("received");
@@ -37,7 +37,7 @@
       {#each sessions as s (s.id)}
         <li class={s.status}>
           <div class="top">
-            <strong>{app.t(s.role === "sender" ? "sendingTo" : "receivingFrom", { name: s.peer?.name ?? app.t("someone") })}</strong>
+            <strong>{app.t(s.role === "sender" ? "sendingTo" : "receivingFrom", { name: s.peer?.name || app.t("someone") })}</strong>
             {#if s.status === "running" || s.status === "waiting"}
               <button class="small" onclick={() => api.cancel(s.id)}>{app.t("cancel")}</button>
             {:else}
