@@ -1,0 +1,22 @@
+[package]
+name = "tauri-plugin-zenfy-ios"
+version = "0.1.0"
+description = "Zenfy's iOS bridge: Bonjour advertising through the system mDNS responder"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/devMathiuX/Zenfy"
+publish = false
+# Required by tauri-plugin's build script: it names the plugin.
+links = "tauri-plugin-zenfy-ios"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+# No `unsafe_code = "forbid"` here, unlike every other Zenfy crate:
+# `tauri::ios_plugin_binding!` declares the Swift entry point as an
+# `unsafe extern` function. That macro is the only unsafe code (ADR 0018).
