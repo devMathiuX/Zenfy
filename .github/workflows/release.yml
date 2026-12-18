@@ -7,7 +7,8 @@ name: Release
 #   1. creates a draft GitHub release for the tag,
 #   2. builds signed desktop installers on Windows, macOS and Linux, plus the
 #      updater archives and latest.json that the in-app updater reads,
-#   3. builds and signs the Android APKs,
+#   3. builds and signs the Android APKs, and an unsigned iOS IPA that users
+#      sign themselves with Sideloadly or AltStore,
 #   4. publishes the release only when every build succeeded, so the download
 #      page and the in-app updater never see a half-uploaded version.
 #
@@ -192,9 +193,93 @@ jobs:
           done
           rm -f "$ks"
 
+  ios:
+    name: iOS IPA (unsigned, for sideloading)
+    needs: draft
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: ios-release
+      - run: npm ci
+        working-directory: app
+      - name: Build the Rust library and the web UI
+        working-directory: app
+        run: |
+          npm run build
+          cd src-tauri
+          # custom-protocol makes Tauri serve the embedded UI. The Tauri CLI
+          # turns it on for release builds; without it the app opens devUrl
+          # (http://localhost:1420), the Vite dev server.
+          cargo build --release --locked --lib --target aarch64-apple-ios --features tauri/custom-protocol
+          # The UI must be inside the library: look for the built JS bundle name.
+          js=$(cd ../dist/assets && ls index-*.js | head -n 1)
+          LC_ALL=C grep -a -q "$js" target/aarch64-apple-ios/release/libzenfy_app_lib.a \
+            || { echo "::error::Web UI ($js) is not embedded in the library"; exit 1; }
+          echo "Embedded UI found: $js"
+          mkdir -p gen/apple/Externals/arm64/release
+          cp target/aarch64-apple-ios/release/libzenfy_app_lib.a gen/apple/Externals/arm64/release/libapp.a
+      - name: Build the app without signing
+        working-directory: app/src-tauri/gen/apple
+        # The library is already built, so the Xcode step that would call back
+        # into the Tauri CLI is replaced with a no-op for this CI build only.
+        # Sideloading tools (Sideloadly, AltStore) sign the IPA with the user's
+        # own Apple ID.
+        run: |
+          python3 - <<'PY'
+          import re
+          p = "zenfy-app.xcodeproj/project.pbxproj"
+          s = open(p).read()
+          s, n = re.subn(r'shellScript = "npm run -- tauri ios xcode-script.*?";\n', 'shellScript = "true";\n', s)
+          assert n == 1, n
+          open(p, "w").write(s)
+          PY
+          # The Tauri build phase normally creates this folder; the UI itself
+          # is embedded in the Rust library.
+          mkdir -p assets
+          xcodebuild -project zenfy-app.xcodeproj -scheme zenfy-app_iOS -configuration release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 20
+      - name: Package the IPA
+        run: |
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -path '*-iphoneos/*.app' -maxdepth 2 -type d | head -n 1)
+          echo "App: $app"
+          test -n "$app" || { echo "No .app built"; exit 1; }
+          # The Tauri CLI step that stamps the version was skipped; do it here.
+          v="${{ needs.draft.outputs.version }}"
+          plutil -replace CFBundleShortVersionString -string "$v" "$app/Info.plist"
+          plutil -replace CFBundleVersion -string "$v" "$app/Info.plist"
+          mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry ../zenfy-unsigned.ipa Payload)
+          ls -la zenfy-unsigned.ipa
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|NSLocalNetwork|UIFileSharing" || true
+          lipo -info "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+          VERSION: ${{ needs.draft.outputs.version }}
+        run: |
+          name="Zenfy_${VERSION}_ios-unsigned.ipa"
+          gh api -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name" \
+            -H "Content-Type: application/octet-stream" --input zenfy-unsigned.ipa --jq .name
+
   publish:
     name: publish release
-    needs: [draft, desktop, android]
+    needs: [draft, desktop, android, ios]
     runs-on: ubuntu-latest
     steps:
       - name: latest.json is attached

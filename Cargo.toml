@@ -9,7 +9,7 @@ edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/devMathiuX/Zenfy"
-authors = ["Zenfy contributors"]
+authors = ["devMathiuX"]
 publish = false
 
 [workspace.dependencies]

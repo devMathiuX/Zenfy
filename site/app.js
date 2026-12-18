@@ -19,7 +19,12 @@ const TEXT = {
     releaseLineSize: "Versión {version} · {size} · {date}",
     noRelease: "Todavía no hay una versión publicada. Vuelve pronto.",
     apiError: "No se pudo consultar la última versión. Los enlaces abren la página de versiones.",
-    iosSoon: "En iPhone y iPad todavía no está disponible. Descárgalo en tu computadora o Android.",
+    iosSoon: "En iPhone se instala desde tu computadora con Sideloadly o AltStore.",
+    iosButton: "Instrucciones para iPhone",
+    iosReq: "iOS 15 o superior · instalación manual",
+    iosIpa: "IPA sin firmar (.ipa)",
+    iosHow: "Instálalo desde tu computadora con Sideloadly o AltStore y tu Apple ID. Con una cuenta gratis hay que reinstalar cada 7 días.",
+    madeBy: "Hecho por",
     featuresTitle: "Por qué Zenfy",
     f1Title: "Sin cuenta ni nube",
     f1Body: "Los archivos van directo de un dispositivo al otro por tu red local. Nada pasa por internet.",
@@ -60,7 +65,12 @@ const TEXT = {
     releaseLineSize: "Version {version} · {size} · {date}",
     noRelease: "No version has been published yet. Check back soon.",
     apiError: "Couldn't look up the latest version. Links open the releases page.",
-    iosSoon: "Not available on iPhone or iPad yet. Get it on your computer or Android.",
+    iosSoon: "On iPhone, install it from your computer with Sideloadly or AltStore.",
+    iosButton: "iPhone instructions",
+    iosReq: "iOS 15 or later · manual install",
+    iosIpa: "Unsigned IPA (.ipa)",
+    iosHow: "Install it from your computer with Sideloadly or AltStore and your Apple ID. With a free account, reinstall every 7 days.",
+    madeBy: "Made by",
     featuresTitle: "Why Zenfy",
     f1Title: "No account, no cloud",
     f1Body: "Files go straight from one device to the other over your local network. Nothing goes through the internet.",
@@ -101,6 +111,7 @@ const ASSETS = {
   "linux-rpm": /\.rpm$/i,
   "android-arm64": /android-arm64\.apk$/i,
   "android-arm": /android-arm\.apk$/i,
+  "ios-ipa": /ios-unsigned\.ipa$/i,
 };
 
 // The main button per system.
@@ -173,7 +184,7 @@ function render() {
   const label = document.getElementById("primary-label");
   const line = document.getElementById("release-line");
   const file = pick && release?.files[pick.asset];
-  label.textContent = pick ? t("downloadFor", { os: pick.os }) : t("download");
+  label.textContent = os === "ios" ? t("iosButton") : pick ? t("downloadFor", { os: pick.os }) : t("download");
   primary.href = file ? file.url : pick ? RELEASES : "#descargas";
   primary.toggleAttribute("download", Boolean(file));
 
