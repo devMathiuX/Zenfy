@@ -1,6 +1,7 @@
 [package]
 name = "zenfy-app"
-version = "0.1.0"
+version = "0.1.1"
+authors = ["devMathiuX"]
 description = "Zenfy desktop app"
 edition = "2024"
 rust-version = "1.88"
