@@ -6,11 +6,22 @@
   let { hover, onpick }: { hover: string | null; onpick: (p: Peer) => void } = $props();
   let showAddress = $state(false);
 
-  // Spread devices evenly on a circle around this device.
+  // Half a device card's width and height: centers stay this far from the
+  // edges, so cards are never cut off on short screens such as phones.
+  const HALF_W = 75;
+  const HALF_H = 56;
+
+  // Spread devices evenly on a circle around this device. Percentages of the
+  // area left once the card margins are taken off.
   function position(i: number, n: number) {
     const angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(n, 1);
     const r = n === 1 ? 34 : 38;
-    return { left: 50 + r * Math.cos(angle), top: 50 + r * Math.sin(angle) };
+    const left = 50 + r * Math.cos(angle);
+    const top = 50 + r * Math.sin(angle);
+    return {
+      left: `calc(${HALF_W}px + (100% - ${2 * HALF_W}px) * ${left / 100})`,
+      top: `calc(${HALF_H}px + (100% - ${2 * HALF_H}px) * ${top / 100})`,
+    };
   }
 </script>
 
@@ -32,8 +43,8 @@
         class="peer"
         class:hover={hover === peer.id}
         data-peer={peer.id}
-        style:left="{pos.left}%"
-        style:top="{pos.top}%"
+        style:left={pos.left}
+        style:top={pos.top}
         onclick={() => onpick(peer)}
         aria-label={app.t("sendTo", { name: peer.name })}
       >
@@ -72,7 +83,9 @@
   .field {
     position: relative;
     flex: 1;
-    min-height: 320px;
+    /* Room for a device above and below this one without overlapping; on
+       short screens (a phone with transfers open) the page scrolls. */
+    min-height: 440px;
   }
   .ripple {
     position: absolute;
