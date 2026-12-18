@@ -79,6 +79,14 @@ fn peers(state: State<'_, AppState>) -> Vec<UiPeer> {
     state.node.peers().iter().map(UiPeer::from).collect()
 }
 
+/// Asks the network again who is there. The UI calls it while it is on
+/// screen; new devices then arrive as `peerFound` events.
+#[tauri::command]
+async fn refresh_peers(state: State<'_, AppState>) -> CmdResult<()> {
+    state.node.refresh_discovery();
+    Ok(())
+}
+
 #[tauri::command]
 async fn send_paths(
     app: AppHandle,
@@ -393,6 +401,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             self_info,
             peers,
+            refresh_peers,
             send_paths,
             take_shared,
             send_text,

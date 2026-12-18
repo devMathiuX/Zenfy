@@ -39,6 +39,7 @@ fn socket() -> std::io::Result<UdpSocket> {
 pub(crate) struct BeaconService {
     task: tokio::task::JoinHandle<()>,
     goodbye: Option<(Arc<UdpSocket>, Vec<u8>)>,
+    refresh: Arc<tokio::sync::Notify>,
 }
 
 impl BeaconService {
@@ -69,8 +70,18 @@ impl BeaconService {
             pubkey: identity.public_key(),
             ts: 0,
         };
-        let task = tokio::spawn(run(sock, identity, template, own, tx));
-        Ok(Self { task, goodbye })
+        let refresh = Arc::new(tokio::sync::Notify::new());
+        let task = tokio::spawn(run(sock, identity, template, own, tx, refresh.clone()));
+        Ok(Self {
+            task,
+            goodbye,
+            refresh,
+        })
+    }
+
+    /// Announces once now; peers that hear it reply (after their cooldown).
+    pub(crate) fn refresh(&self) {
+        self.refresh.notify_one();
     }
 
     pub(crate) fn stop(self) {
@@ -88,6 +99,7 @@ async fn run(
     template: Beacon,
     own: DeviceId,
     tx: mpsc::Sender<DiscoveryEvent>,
+    refresh: Arc<tokio::sync::Notify>,
 ) {
     let dest = SocketAddr::V4(SocketAddrV4::new(BEACON_GROUP_V4, BEACON_PORT));
     let announce = |template: &Beacon| {
@@ -109,6 +121,11 @@ async fn run(
                 }
                 next = (interval <= MAX_INTERVAL).then(|| tokio::time::Instant::now() + interval);
                 interval *= 2;
+            }
+            () = refresh.notified() => {
+                if let Some(pkt) = announce(&template) {
+                    let _ = sock.send_to(&pkt, dest).await;
+                }
             }
             recv = sock.recv_from(&mut buf) => {
                 let Ok((n, from)) = recv else { continue };

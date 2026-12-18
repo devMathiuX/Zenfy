@@ -154,6 +154,20 @@ impl Discovery {
         Ok((Self { mdns, beacon }, rx))
     }
 
+    /// Asks the network again who is there: a new mDNS query and one beacon
+    /// announcement. Call it when the user is looking at the device list,
+    /// so devices that appeared since show up without a restart.
+    pub fn refresh(&mut self) {
+        if let Some(m) = self.mdns.as_mut()
+            && let Err(e) = m.refresh()
+        {
+            tracing::warn!("mDNS refresh failed: {e}");
+        }
+        if let Some(b) = &self.beacon {
+            b.refresh();
+        }
+    }
+
     /// Stops announcing (mDNS unregister and a beacon goodbye).
     pub fn stop(&mut self) {
         if let Some(m) = self.mdns.take() {
