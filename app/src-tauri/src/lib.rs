@@ -314,6 +314,13 @@ fn start_node(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     {
         config.dtype = zenfy_core::DeviceType::Phone;
     }
+    // iOS drops the core's multicast sends; the app announces through
+    // Bonjour instead (ADR 0018). A second, unsendable mdns-sd record would
+    // only clash with it on the simulator.
+    #[cfg(target_os = "ios")]
+    {
+        config.mdns_announce = false;
+    }
     // The node spawns its tasks on the current Tokio runtime.
     let (node, rx) = tauri::async_runtime::block_on(async { Node::start(config) })?;
     app.manage(AppState { node });

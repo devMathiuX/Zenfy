@@ -44,6 +44,7 @@ async fn mdns_finds_peer() {
     sees(
         Options {
             mdns: true,
+            mdns_announce: true,
             beacon: false,
         },
         Source::Mdns,
@@ -57,6 +58,7 @@ async fn beacon_finds_peer() {
     sees(
         Options {
             mdns: false,
+            mdns_announce: true,
             beacon: true,
         },
         Source::Beacon,

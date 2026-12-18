@@ -29,6 +29,7 @@ pub type SessionId = u64;
 
 /// Node configuration.
 #[derive(Debug, Clone)]
+#[allow(clippy::struct_excessive_bools)] // independent switches, not states
 pub struct Config {
     /// Where the identity, settings and trust store live.
     pub data_dir: PathBuf,
@@ -44,6 +45,9 @@ pub struct Config {
     pub bind_ip: IpAddr,
     /// Announce and browse on the LAN.
     pub discovery: bool,
+    /// Announce this device over mDNS from the core. Off on iOS, where the
+    /// app announces through Bonjour instead (ADR 0018).
+    pub mdns_announce: bool,
     /// Run pairing when sending to a device we have never verified.
     pub verify_new_peers: bool,
     /// Accept offers from trusted devices marked auto-accept without asking.
@@ -70,6 +74,7 @@ impl Config {
             port: None,
             bind_ip: IpAddr::V6(Ipv6Addr::UNSPECIFIED),
             discovery: true,
+            mdns_announce: true,
             verify_new_peers: true,
             auto_accept_trusted: false,
             decision_timeout: Duration::from_secs(120),
@@ -496,7 +501,10 @@ impl Node {
         match Discovery::start(
             self.inner.identity.clone(),
             &ann,
-            &zenfy_discovery::Options::default(),
+            &zenfy_discovery::Options {
+                mdns_announce: self.inner.config.mdns_announce,
+                ..zenfy_discovery::Options::default()
+            },
         ) {
             Ok((d, events)) => {
                 *lock(&self.inner.discovery) = Some(d);
