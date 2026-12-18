@@ -141,12 +141,18 @@
           Zenfy · {app.t("version", { version: app.me.version })} · {app.t("port", { port: app.me.port })}
         </p>
         <p class="muted mono id">{app.me.id}</p>
+        {#if !app.me.mobile || /android/i.test(navigator.userAgent)}
+          <button class="update" onclick={() => app.checkUpdate(true)}>{app.t("checkUpdates")}</button>
+        {/if}
       </div>
     {/if}
   {/if}
 </section>
 
 <style>
+  .update {
+    margin-top: 0.5rem;
+  }
   .settings {
     padding: 1rem 1.5rem 2rem;
     max-width: 640px;

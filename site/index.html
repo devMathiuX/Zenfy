@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zenfy · Envía archivos a dispositivos cercanos</title>
+    <meta name="description" content="Envía archivos, carpetas y texto entre dispositivos de la misma red. Sin cuenta, sin nube. Gratis y de código abierto." />
+    <meta name="theme-color" content="#0F1A1C" />
+    <meta property="og:title" content="Zenfy" />
+    <meta property="og:description" content="Send files. Stay zen. Files, folders and text between nearby devices. No account, no cloud." />
+    <meta property="og:image" content="img/nearby-dark-es.webp" />
+    <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./" aria-label="Zenfy">
+        <img src="img/logo.svg" alt="" width="32" height="32" />
+        <span>zenfy</span>
+      </a>
+      <nav>
+        <a href="#descargas" data-i18n="navDownloads">Descargas</a>
+        <a href="https://github.com/devMathiuX/Zenfy" rel="noopener">GitHub</a>
+        <button id="lang" type="button" aria-label="Language">EN</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <h1 data-i18n="heroTitle">Envía archivos.<br /><em>Sin estrés.</em></h1>
+          <p class="lead" data-i18n="heroLead">
+            Archivos, carpetas y texto entre tus dispositivos de la misma Wi-Fi. Sin cuenta, sin nube, sin cables.
+          </p>
+          <div class="cta">
+            <a id="primary" class="button primary" href="https://github.com/devMathiuX/Zenfy/releases/latest">
+              <span id="primary-label" data-i18n="download">Descargar</span>
+            </a>
+            <a class="button ghost" href="#descargas" data-i18n="otherPlatforms">Otras plataformas</a>
+          </div>
+          <p id="release-line" class="muted small" aria-live="polite" data-i18n="loading">Buscando la última versión…</p>
+        </div>
+        <figure class="shot hero-shot">
+          <img src="img/nearby-dark-es.webp" width="960" height="680" alt="Zenfy buscando dispositivos cercanos" data-i18n-alt="shotNearby" />
+        </figure>
+      </section>
+
+      <section class="features" aria-labelledby="features-title">
+        <h2 id="features-title" class="sr-only" data-i18n="featuresTitle">Por qué Zenfy</h2>
+        <article>
+          <h3 data-i18n="f1Title">Sin cuenta ni nube</h3>
+          <p data-i18n="f1Body">Los archivos van directo de un dispositivo al otro por tu red local. Nada pasa por internet.</p>
+        </article>
+        <article>
+          <h3 data-i18n="f2Title">Cifrado de punta a punta</h3>
+          <p data-i18n="f2Body">Cada envío viaja cifrado. La primera vez comparas un código corto y listo: ese dispositivo queda de confianza.</p>
+        </article>
+        <article>
+          <h3 data-i18n="f3Title">Rápido de verdad</h3>
+          <p data-i18n="f3Body">Usa toda la velocidad de tu Wi-Fi, retoma envíos cortados y aguanta miles de archivos pequeños.</p>
+        </article>
+        <article>
+          <h3 data-i18n="f4Title">En todos tus equipos</h3>
+          <p data-i18n="f4Body">Windows, macOS, Linux y Android. Abre Zenfy en ambos y los dispositivos se encuentran solos.</p>
+        </article>
+      </section>
+
+      <section class="gallery" aria-label="Capturas">
+        <figure class="shot">
+          <img src="img/incoming-offer.webp" width="960" height="680" loading="lazy" alt="Pedido de envío entrante" data-i18n-alt="shotOffer" />
+          <figcaption data-i18n="capOffer">Tú decides qué recibir.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="img/pairing.webp" width="960" height="680" loading="lazy" alt="Comparación de códigos" data-i18n-alt="shotPairing" />
+          <figcaption data-i18n="capPairing">Compara el código una vez. Después, todo fluye.</figcaption>
+        </figure>
+      </section>
+
+      <section id="descargas" class="downloads" aria-labelledby="dl-title">
+        <h2 id="dl-title" data-i18n="downloadsTitle">Descargas</h2>
+        <p class="muted" id="dl-version"></p>
+        <div class="platforms">
+          <article data-os="windows">
+            <h3>Windows</h3>
+            <p class="muted small" data-i18n="winReq">Windows 10 y 11 (64 bits)</p>
+            <ul>
+              <li><a data-asset="win-exe" href="https://github.com/devMathiuX/Zenfy/releases/latest" data-i18n="winExe">Instalador (.exe)</a></li>
+              <li><a data-asset="win-msi" href="https://github.com/devMathiuX/Zenfy/releases/latest">MSI (.msi)</a></li>
+            </ul>
+          </article>
+          <article data-os="mac">
+            <h3>macOS</h3>
+            <p class="muted small" data-i18n="macReq">Apple Silicon e Intel</p>
+            <ul>
+              <li><a data-asset="mac-dmg" href="https://github.com/devMathiuX/Zenfy/releases/latest" data-i18n="macDmg">Imagen de disco (.dmg)</a></li>
+            </ul>
+          </article>
+          <article data-os="linux">
+            <h3>Linux</h3>
+            <p class="muted small" data-i18n="linuxReq">x86_64</p>
+            <ul>
+              <li><a data-asset="linux-appimage" href="https://github.com/devMathiuX/Zenfy/releases/latest">AppImage</a></li>
+              <li><a data-asset="linux-deb" href="https://github.com/devMathiuX/Zenfy/releases/latest">Debian / Ubuntu (.deb)</a></li>
+              <li><a data-asset="linux-rpm" href="https://github.com/devMathiuX/Zenfy/releases/latest">Fedora / openSUSE (.rpm)</a></li>
+            </ul>
+          </article>
+          <article data-os="android">
+            <h3>Android</h3>
+            <p class="muted small" data-i18n="androidReq">Android 8 o superior</p>
+            <ul>
+              <li><a data-asset="android-arm64" href="https://github.com/devMathiuX/Zenfy/releases/latest" data-i18n="androidArm64">APK (la mayoría de teléfonos)</a></li>
+              <li><a data-asset="android-arm" href="https://github.com/devMathiuX/Zenfy/releases/latest" data-i18n="androidArm">APK (teléfonos antiguos de 32 bits)</a></li>
+            </ul>
+          </article>
+        </div>
+        <p class="muted small" data-i18n="autoUpdate">Una vez instalado, Zenfy te avisa cuando hay una versión nueva y se actualiza solo.</p>
+        <p class="muted small"><a href="https://github.com/devMathiuX/Zenfy/releases" data-i18n="allReleases">Todas las versiones y notas</a></p>
+      </section>
+    </main>
+
+    <footer>
+      <img src="img/logo.svg" alt="" width="20" height="20" />
+      <span data-i18n="footer">Zenfy es software libre (Apache-2.0 o MIT).</span>
+      <a href="https://github.com/devMathiuX/Zenfy" rel="noopener">GitHub</a>
+    </footer>
+  </body>
+</html>
