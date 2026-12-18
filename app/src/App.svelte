@@ -13,6 +13,9 @@
   import Transfers from "./lib/components/Transfers.svelte";
   import UpdateDialog from "./lib/components/UpdateDialog.svelte";
 
+  /** How often to look for new devices while Zenfy is on screen. */
+  const REFRESH_MS = 10_000;
+
   let picked = $state<Peer | null>(null);
   let hover = $state<string | null>(null);
   // Files or text shared from another app, waiting for a device to be picked.
@@ -59,10 +62,20 @@
     document.documentElement.lang = app.lang;
     // A share opens or resumes the app; look for it on start and on return.
     checkShared();
+    // Look for new devices on return and every few seconds while Zenfy is on
+    // screen. Nothing runs while it is hidden (tray, background).
+    const refresh = () => {
+      if (document.visibilityState === "visible") api.refreshPeers().catch(() => {});
+    };
+    const timer = setInterval(refresh, REFRESH_MS);
     const onVisible = () => {
-      if (document.visibilityState === "visible") checkShared();
+      if (document.visibilityState === "visible") {
+        checkShared();
+        refresh();
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refresh);
     // Drop files only on the Nearby screen.
     const off = getCurrentWebview().onDragDropEvent(async (e) => {
       const p = e.payload;
@@ -81,6 +94,8 @@
       }
     });
     return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisible);
       off.then((f) => f());
     };

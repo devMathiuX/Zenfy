@@ -363,6 +363,14 @@ impl Node {
         lock(&self.inner.local).name.clone()
     }
 
+    /// Looks for devices again (a fresh mDNS query and a beacon). Cheap; the
+    /// app calls it while the device list is on screen.
+    pub fn refresh_discovery(&self) {
+        if let Some(d) = lock(&self.inner.discovery).as_mut() {
+            d.refresh();
+        }
+    }
+
     /// The DNS-SD TXT properties this device announces (PROTOCOL.md §3.1).
     ///
     /// For platforms that advertise through the OS instead of `mdns-sd`,
