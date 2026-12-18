@@ -1,7 +1,9 @@
 name: Release
 
 # Publishes a Zenfy version (ADR 0017). Push a tag like v0.2.0 whose number
-# matches app/src-tauri/tauri.conf.json. The workflow:
+# matches app/src-tauri/tauri.conf.json, or run it from the Actions tab
+# ("Run workflow" on main): it then tags the version in tauri.conf.json when
+# the release is published. The workflow:
 #   1. creates a draft GitHub release for the tag,
 #   2. builds signed desktop installers on Windows, macOS and Linux, plus the
 #      updater archives and latest.json that the in-app updater reads,
@@ -15,6 +17,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -37,8 +40,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tag matches the app version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF_NAME" = main ] || { echo "::error::Run releases from main."; exit 1; }
+            tag=$(jq -r .version app/src-tauri/tauri.conf.json)
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$tag" > /dev/null 2>&1; then
+              echo "::error::v$tag already exists. Bump the version first (docs/RELEASING.md)."
+              exit 1
+            fi
+          else
+            tag="${GITHUB_REF_NAME#v}"
+          fi
           conf=$(jq -r .version app/src-tauri/tauri.conf.json)
           pkg=$(jq -r .version app/package.json)
           cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' app/src-tauri/Cargo.toml | head -1)
@@ -60,8 +74,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # From the Actions tab the tag doesn't exist yet: GitHub creates it on
+          # this commit when the release is published.
+          v="${{ steps.version.outputs.version }}"
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" \
-            -f tag_name="$GITHUB_REF_NAME" -f name="Zenfy ${GITHUB_REF_NAME#v}" \
+            -f tag_name="v$v" -f target_commitish="$GITHUB_SHA" -f name="Zenfy $v" \
             -F draft=true -F generate_release_notes=true --jq .id)
           echo "id=$id" >> "$GITHUB_OUTPUT"
 

@@ -24,7 +24,9 @@
 
 1. Bump the version in `app/src-tauri/tauri.conf.json`, `app/package.json`
    and `app/src-tauri/Cargo.toml` (and `Cargo.lock`), merge to `main`.
-2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Either open Actions → **Release** → **Run workflow** on `main` (it tags the
+   version from `tauri.conf.json`), or tag and push:
+   `git tag v0.2.0 && git push origin v0.2.0`.
 3. The **Release** workflow builds everything into a draft and publishes it
    when all jobs pass. Edit the release notes on GitHub if needed: the in-app
    pop-up shows them.
