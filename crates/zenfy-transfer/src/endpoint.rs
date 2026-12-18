@@ -90,6 +90,8 @@ impl PeerConnection {
 #[derive(Clone)]
 pub struct Endpoint {
     inner: quinn::Endpoint,
+    /// A second handle to the QUIC socket, for [`Endpoint::nudge`].
+    raw: Arc<std::net::UdpSocket>,
     local: Arc<LocalCert>,
     transport: Arc<quinn::TransportConfig>,
 }
@@ -134,6 +136,7 @@ impl Endpoint {
         let _ = socket.set_send_buffer_size(tuning.socket_buffer);
         socket.bind(&addr.into())?;
         let std_socket: std::net::UdpSocket = socket.into();
+        let raw = Arc::new(std_socket.try_clone()?);
 
         let runtime = quinn::default_runtime().ok_or(TransferError::NoRuntime)?;
         let inner = quinn::Endpoint::new(
@@ -144,6 +147,7 @@ impl Endpoint {
         )?;
         Ok(Self {
             inner,
+            raw,
             local,
             transport,
         })
@@ -155,6 +159,25 @@ impl Endpoint {
     /// Fails if the OS cannot report the address.
     pub fn local_addr(&self) -> Result<SocketAddr, TransferError> {
         Ok(self.inner.local_addr()?)
+    }
+
+    /// Sends one tiny non-QUIC datagram to `addr` from the QUIC socket.
+    ///
+    /// Stateful firewalls (Windows Defender Firewall in particular) drop
+    /// unsolicited inbound UDP to an app the user has not allowed, but let in
+    /// replies from an address the app recently sent to. Nudging every
+    /// discovered peer keeps that door open, so a peer can connect to us
+    /// first. Peers drop the datagram: it is too short to parse as QUIC.
+    /// Best effort: errors are ignored.
+    pub fn nudge(&self, addr: SocketAddr) {
+        let to = match (addr, self.raw.local_addr()) {
+            (SocketAddr::V4(v4), Ok(SocketAddr::V6(_))) => {
+                SocketAddr::new(v4.ip().to_ipv6_mapped().into(), v4.port())
+            }
+            (SocketAddr::V6(_), Ok(SocketAddr::V4(_))) => return,
+            _ => addr,
+        };
+        let _ = self.raw.send_to(&[0], to);
     }
 
     /// Connects to a peer, optionally pinning its fingerprint.
