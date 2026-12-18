@@ -21,6 +21,11 @@ All notable changes to Zenfy. The format follows
 ### Fixed
 - iPhones now show up on other devices: iOS announces Zenfy through Bonjour,
   because sideloaded builds can't send multicast themselves (ADR 0018).
+- iPhones are seen by Android and Windows even where their mDNS record isn't:
+  devices answer each other's beacons directly, so an iPhone that can't send
+  multicast still shows up, and sending to a PC no longer hangs (ADR 0019).
+- iPhone: the app follows the phone's language (Spanish was ignored), and the
+  top device is no longer cut off under the tabs.
 - New devices show up without restarting Zenfy: while the app is on screen it
   asks the network again every 2 seconds for the first 20 seconds after it
   opens or comes back to the front, then every 10 seconds.

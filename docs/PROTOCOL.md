@@ -107,7 +107,9 @@ discovery is active.
 
 ### 3.2 Multicast beacon (fallback)
 
-Covers networks where mDNS is filtered. Not used on iOS.
+Covers networks where mDNS is filtered, and devices that can't send multicast
+(iOS without Apple's multicast entitlement, ADR 0019): those still receive
+beacons and answer them by unicast.
 
 - IPv4 group `239.255.77.90` (organization-local scope, RFC 2365), IPv6 group
   `ff05::7a65:6e66`, UDP port `52791`. Both ports are in the IANA dynamic range
@@ -116,7 +118,16 @@ Covers networks where mDNS is filtered. Not used on iOS.
 - Schedule: announce at start and after 1, 3, 7, 15 and 31 s, then stop. A
   device replies with one announce to a beacon from another device ID
   (rate-limited to one per peer per 5 s), so devices that arrive later are
-  still found. No timer runs once the schedule ends. A goodbye is sent on stop.
+  still found. The reply goes to the group and also by unicast to the
+  sender's address and port, so a device that can't send multicast is still
+  seen, and a stateful firewall admits the reply as an answer to the sender's
+  own multicast. No timer runs once the schedule ends. A goodbye is sent on
+  stop.
+- Refresh: while its device list is on screen, a device MAY announce again
+  (the reference app does every 2 s for 20 s after it comes to the front,
+  then every 10 s). A device found by beacon that hasn't been heard for 30 s
+  while refreshing is dropped: devices that can't send multicast can't send a
+  goodbye either.
 - Implementations MAY run the beacon alongside mDNS (the reference
   implementation does, because the cost is a few packets per minute at most).
 

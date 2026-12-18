@@ -1,4 +1,4 @@
-//! UDP multicast beacon fallback (PROTOCOL.md §3.2). Not used on iOS.
+//! UDP multicast beacon fallback (PROTOCOL.md §3.2). Replies also go by unicast (ADR 0019).
 
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
@@ -16,6 +16,10 @@ use crate::{Announcement, DiscoveredPeer, DiscoveryError, DiscoveryEvent, Source
 
 const MAX_INTERVAL: Duration = Duration::from_secs(16);
 const REPLY_COOLDOWN: Duration = Duration::from_secs(5);
+/// A device found by beacon is dropped when it hasn't answered for this
+/// long while we keep asking (refresh). Devices that can't send multicast
+/// can't say goodbye either, and an iPhone in the background stops answering.
+const BEACON_SILENCE: Duration = Duration::from_secs(30);
 
 fn now_secs() -> u64 {
     SystemTime::now()
@@ -112,6 +116,7 @@ async fn run(
     // themselves and get a reply, so no timer runs while idle.
     let mut next = Some(tokio::time::Instant::now());
     let mut last_reply: HashMap<DeviceId, Instant> = HashMap::new();
+    let mut last_heard: HashMap<DeviceId, Instant> = HashMap::new();
     let mut buf = vec![0u8; MAX_BEACON_LEN + 1];
     loop {
         tokio::select! {
@@ -126,6 +131,19 @@ async fn run(
                 if let Some(pkt) = announce(&template) {
                     let _ = sock.send_to(&pkt, dest).await;
                 }
+                // Everyone who hears this answers; drop who stopped answering.
+                let now = Instant::now();
+                let silent: Vec<DeviceId> = last_heard
+                    .iter()
+                    .filter(|(_, t)| now.duration_since(**t) > BEACON_SILENCE)
+                    .map(|(id, _)| *id)
+                    .collect();
+                for id in silent {
+                    last_heard.remove(&id);
+                    if tx.send(DiscoveryEvent::Lost(id)).await.is_err() {
+                        return;
+                    }
+                }
             }
             recv = sock.recv_from(&mut buf) => {
                 let Ok((n, from)) = recv else { continue };
@@ -134,14 +152,24 @@ async fn run(
                     continue;
                 }
                 let event = match kind {
-                    BeaconKind::Goodbye => DiscoveryEvent::Lost(b.id),
+                    BeaconKind::Goodbye => {
+                        last_heard.remove(&b.id);
+                        DiscoveryEvent::Lost(b.id)
+                    }
                     BeaconKind::Announce => {
+                        last_heard.insert(b.id, Instant::now());
                         // Reply once to newcomers so they see us without waiting.
+                        // Also reply straight to the sender: a device that can't
+                        // send multicast (an iPhone without Apple's multicast
+                        // entitlement, ADR 0018) is then still seen by everyone
+                        // whose beacons it hears, and a firewall lets the reply
+                        // in as an answer to the sender's own multicast.
                         let now = Instant::now();
                         if last_reply.get(&b.id).is_none_or(|t| now.duration_since(*t) > REPLY_COOLDOWN) {
                             last_reply.insert(b.id, now);
                             if let Some(pkt) = announce(&template) {
                                 let _ = sock.send_to(&pkt, dest).await;
+                                let _ = sock.send_to(&pkt, from).await;
                             }
                         }
                         DiscoveryEvent::Found(DiscoveredPeer {
