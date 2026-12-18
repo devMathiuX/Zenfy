@@ -1,4 +1,4 @@
-// In-app updates (ADR 0016).
+// In-app updates (ADR 0017).
 //
 // Desktop: the Tauri updater plugin reads latest.json from the newest GitHub
 // release, checks its signature, installs it and the app restarts.

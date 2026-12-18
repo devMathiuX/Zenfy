@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes a Zenfy version (ADR 0016). Push a tag like v0.2.0 whose number
+# Publishes a Zenfy version (ADR 0017). Push a tag like v0.2.0 whose number
 # matches app/src-tauri/tauri.conf.json. The workflow:
 #   1. creates a draft GitHub release for the tag,
 #   2. builds signed desktop installers on Windows, macOS and Linux, plus the

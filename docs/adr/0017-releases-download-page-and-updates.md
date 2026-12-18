@@ -1,4 +1,4 @@
-# 0016. Releases on GitHub, a download page on GitHub Pages, in-app updates
+# 0017. Releases on GitHub, a download page on GitHub Pages, in-app updates
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
