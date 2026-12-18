@@ -31,6 +31,10 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 zenfy-core = { path = "../../crates/zenfy-core" }
 
+# Bonjour advertising through the system mDNS responder (ADR 0018).
+[target.'cfg(target_os = "ios")'.dependencies]
+tauri-plugin-zenfy-ios = { path = "plugins/ios" }
+
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-process = "2"

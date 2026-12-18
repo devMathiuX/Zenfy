@@ -98,9 +98,11 @@ Authentication always happens in the TLS handshake and `Hello` exchange.
 Receivers MUST ignore unknown TXT keys and records with `v` ≠ their major
 version (they MAY show the device as "needs update").
 
-**iOS:** uses `NWBrowser`/`NWListener` (Bonjour) with
-`NSBonjourServices = ["_zenfy._udp"]` and `NSLocalNetworkUsageDescription`.
-No raw multicast. **Android:** holds a `WifiManager.MulticastLock` only while
+**iOS:** publishes the service through Bonjour (the system mDNS responder),
+with `NSBonjourServices = ["_zenfy._udp"]` and `NSLocalNetworkUsageDescription`,
+because an app's own multicast sockets can't send without Apple's multicast
+entitlement (ADR 0018). The record is identical to the one above, and it is
+withdrawn while the app is in the background. **Android:** holds a `WifiManager.MulticastLock` only while
 discovery is active.
 
 ### 3.2 Multicast beacon (fallback)

@@ -363,6 +363,22 @@ impl Node {
         lock(&self.inner.local).name.clone()
     }
 
+    /// The DNS-SD TXT properties this device announces (PROTOCOL.md §3.1).
+    ///
+    /// For platforms that advertise through the OS instead of `mdns-sd`,
+    /// such as iOS through Bonjour (ADR 0018).
+    #[must_use]
+    pub fn mdns_txt(&self) -> Vec<(String, String)> {
+        zenfy_discovery::txt_for(
+            self.device_id(),
+            &Announcement {
+                name: self.name(),
+                dtype: self.inner.config.dtype,
+                port: self.inner.port,
+            },
+        )
+    }
+
     /// Renames this device: saved to settings and announced again on the LAN.
     ///
     /// # Errors

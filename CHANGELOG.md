@@ -18,7 +18,10 @@ All notable changes to Zenfy. The format follows
 - Release workflow, download page and signed in-app updates (ADR 0017).
 - Unsigned iOS IPA in CI for sideloading.
 
+### Fixed
+- iPhones now show up on other devices: iOS announces Zenfy through Bonjour,
+  because sideloaded builds can't send multicast themselves (ADR 0018).
+
 ### Known gaps
-- Mobile apps not yet tested on real devices; iPhone discovery may need extra
-  work (ADR 0015).
+- Mobile apps only lightly tested on real devices.
 - iOS has no signed build; sideload the CI IPA (docs/RELEASING.md).

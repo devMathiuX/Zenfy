@@ -10,6 +10,8 @@
 #[cfg(target_os = "android")]
 mod android;
 mod events;
+#[cfg(target_os = "ios")]
+mod ios;
 mod shared;
 #[cfg(desktop)]
 mod tray;
@@ -167,8 +169,14 @@ async fn settings(state: State<'_, AppState>) -> CmdResult<UiSettings> {
 }
 
 #[tauri::command]
-async fn set_name(state: State<'_, AppState>, name: String) -> CmdResult<()> {
-    state.node.set_name(&name).map_err(|e| e.to_string())
+async fn set_name(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<()> {
+    state.node.set_name(&name).map_err(|e| e.to_string())?;
+    // iOS announces through Bonjour, not the core: publish the new name.
+    #[cfg(target_os = "ios")]
+    ios::advertise(&app, &state.node);
+    #[cfg(not(target_os = "ios"))]
+    let _ = app;
+    Ok(())
 }
 
 #[tauri::command]
@@ -355,6 +363,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(android::init());
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_zenfy_ios::init());
     // In-app updates from GitHub Releases, then a restart (ADR 0017).
     #[cfg(desktop)]
     let builder = builder
@@ -363,6 +373,8 @@ pub fn run() {
     builder
         .setup(|app| {
             start_node(app.handle())?;
+            #[cfg(target_os = "ios")]
+            ios::advertise(app.handle(), &app.state::<AppState>().node);
             #[cfg(desktop)]
             tray::install(app.handle())?;
             Ok(())

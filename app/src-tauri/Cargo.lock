@@ -4356,6 +4356,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-zenfy-ios"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tauri-runtime"
 version = "2.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5961,6 +5970,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-process",
  "tauri-plugin-updater",
+ "tauri-plugin-zenfy-ios",
  "tokio",
  "zenfy-core",
 ]

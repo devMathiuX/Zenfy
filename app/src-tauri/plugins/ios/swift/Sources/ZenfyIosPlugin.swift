@@ -1,0 +1,84 @@
+// Publishes Zenfy's `_zenfy._udp` service through Bonjour (ADR 0018).
+//
+// The Rust core's own mDNS sockets can't send multicast on iOS without the
+// multicast entitlement, so other devices never see the iPhone. NetService
+// registers the service with the system mDNS responder instead, which only
+// needs NSBonjourServices and the local network permission.
+
+import Foundation
+import SwiftRs
+import Tauri
+import UIKit
+import WebKit
+
+struct AdvertiseArgs: Decodable {
+  let instance: String
+  let port: Int
+  let txt: [String: String]
+}
+
+class ZenfyIosPlugin: Plugin, NetServiceDelegate {
+  private var service: NetService?
+  private var args: AdvertiseArgs?
+  private var observers: [NSObjectProtocol] = []
+
+  override init() {
+    super.init()
+    let center = NotificationCenter.default
+    // A suspended app can't answer QUIC connections: withdraw the service
+    // in the background so peers drop the iPhone, and publish it again when
+    // the app comes back.
+    observers.append(
+      center.addObserver(
+        forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+      ) { [weak self] _ in self?.unpublish() })
+    observers.append(
+      center.addObserver(
+        forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+      ) { [weak self] _ in self?.publish() })
+  }
+
+  deinit {
+    observers.forEach { NotificationCenter.default.removeObserver($0) }
+  }
+
+  @objc public func advertise(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(AdvertiseArgs.self)
+    DispatchQueue.main.async {
+      self.args = args
+      self.publish()
+    }
+    invoke.resolve()
+  }
+
+  // Main queue only.
+  private func publish() {
+    unpublish()
+    guard let args = args, args.port > 0, args.port <= 65535 else { return }
+    let svc = NetService(
+      domain: "local.", type: "_zenfy._udp.", name: args.instance, port: Int32(args.port))
+    svc.delegate = self
+    svc.setTXTRecord(NetService.data(fromTXTRecord: args.txt.mapValues { Data($0.utf8) }))
+    // NetService schedules on the current run loop; this is the main one.
+    svc.publish()
+    service = svc
+  }
+
+  private func unpublish() {
+    service?.stop()
+    service = nil
+  }
+
+  func netServiceDidPublish(_ sender: NetService) {
+    Logger.info("zenfy: Bonjour service published as \(sender.name)")
+  }
+
+  func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
+    Logger.error("zenfy: Bonjour publish failed: \(errorDict)")
+  }
+}
+
+@_cdecl("init_plugin_zenfy_ios")
+func initPlugin() -> Plugin {
+  return ZenfyIosPlugin()
+}
