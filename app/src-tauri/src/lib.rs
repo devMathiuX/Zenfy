@@ -79,6 +79,19 @@ fn peers(state: State<'_, AppState>) -> Vec<UiPeer> {
     state.node.peers().iter().map(UiPeer::from).collect()
 }
 
+/// How this device announces itself, when the OS does it (iOS Bonjour);
+/// `None` elsewhere. Shown in Settings for device tests.
+#[tauri::command]
+async fn announce_status(app: AppHandle) -> Option<String> {
+    #[cfg(target_os = "ios")]
+    return ios::status(&app);
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
+        None
+    }
+}
+
 /// Asks the network again who is there. The UI calls it while it is on
 /// screen; new devices then arrive as `peerFound` events.
 #[tauri::command]
@@ -409,6 +422,7 @@ pub fn run() {
             self_info,
             peers,
             refresh_peers,
+            announce_status,
             send_paths,
             take_shared,
             send_text,

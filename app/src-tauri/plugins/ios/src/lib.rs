@@ -72,6 +72,28 @@ impl<R: Runtime> ZenfyIos<R> {
     }
 }
 
+#[cfg(target_os = "ios")]
+#[derive(serde::Deserialize)]
+struct StatusResponse {
+    status: String,
+}
+
+impl<R: Runtime> ZenfyIos<R> {
+    /// What last happened to the Bonjour service, such as "published as …"
+    /// or "publish failed: error -72000". `None` off iOS.
+    #[must_use]
+    pub fn status(&self) -> Option<String> {
+        #[cfg(target_os = "ios")]
+        return Some(
+            self.handle
+                .run_mobile_plugin::<StatusResponse>("status", ())
+                .map_or_else(|e| format!("unknown: {e}"), |r| r.status),
+        );
+        #[cfg(not(target_os = "ios"))]
+        None
+    }
+}
+
 /// Builds the plugin. Use [`Manager::state`] with [`ZenfyIos`] to call it.
 #[must_use]
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
