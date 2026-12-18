@@ -22,7 +22,8 @@ All notable changes to Zenfy. The format follows
 - iPhones now show up on other devices: iOS announces Zenfy through Bonjour,
   because sideloaded builds can't send multicast themselves (ADR 0018).
 - New devices show up without restarting Zenfy: while the app is on screen it
-  asks the network again every 10 seconds and when it comes back to the front.
+  asks the network again every 2 seconds for the first 20 seconds after it
+  opens or comes back to the front, then every 10 seconds.
 
 ### Known gaps
 - Mobile apps only lightly tested on real devices.

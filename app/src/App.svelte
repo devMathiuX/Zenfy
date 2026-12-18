@@ -2,6 +2,7 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { onMount } from "svelte";
   import { api, type Peer, type Shared } from "./lib/api";
+  import { nextRefreshDelay } from "./lib/refresh";
   import { app, type View } from "./lib/state.svelte";
   import History from "./lib/components/History.svelte";
   import Nearby from "./lib/components/Nearby.svelte";
@@ -12,9 +13,6 @@
   import TextDialog from "./lib/components/TextDialog.svelte";
   import Transfers from "./lib/components/Transfers.svelte";
   import UpdateDialog from "./lib/components/UpdateDialog.svelte";
-
-  /** How often to look for new devices while Zenfy is on screen. */
-  const REFRESH_MS = 10_000;
 
   let picked = $state<Peer | null>(null);
   let hover = $state<string | null>(null);
@@ -62,20 +60,36 @@
     document.documentElement.lang = app.lang;
     // A share opens or resumes the app; look for it on start and on return.
     checkShared();
-    // Look for new devices on return and every few seconds while Zenfy is on
-    // screen. Nothing runs while it is hidden (tray, background).
-    const refresh = () => {
-      if (document.visibilityState === "visible") api.refreshPeers().catch(() => {});
+    // Look for new devices while Zenfy is on screen: every 2 s for the first
+    // 20 s after it opens or comes back (when the user is waiting to see a
+    // device), then every 10 s. Nothing runs while it is hidden.
+    let wokeAt = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(() => {
+        api.refreshPeers().catch(() => {});
+        schedule();
+      }, nextRefreshDelay(Date.now() - wokeAt));
     };
-    const timer = setInterval(refresh, REFRESH_MS);
+    const wake = () => {
+      if (document.visibilityState !== "visible") return;
+      wokeAt = Date.now();
+      api.refreshPeers().catch(() => {});
+      schedule();
+    };
+    schedule();
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         checkShared();
-        refresh();
+        wake();
+      } else {
+        clearTimeout(timer);
       }
     };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", refresh);
+    window.addEventListener("focus", wake);
     // Drop files only on the Nearby screen.
     const off = getCurrentWebview().onDragDropEvent(async (e) => {
       const p = e.payload;
@@ -94,8 +108,8 @@
       }
     });
     return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", refresh);
+      clearTimeout(timer);
+      window.removeEventListener("focus", wake);
       document.removeEventListener("visibilitychange", onVisible);
       off.then((f) => f());
     };
