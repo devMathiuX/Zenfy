@@ -6,6 +6,11 @@
   import { bytesDone, totalBytes, type Session } from "../transfers";
 
   const sessions = $derived(Object.values(app.transfers.sessions).sort((a, b) => b.id - a.id));
+  const finished = $derived(sessions.filter((s) => s.status === "done" || s.status === "failed"));
+
+  function clearFinished() {
+    for (const s of finished) app.dismiss(s.id);
+  }
 
   function pct(s: Session) {
     const total = totalBytes(s);
@@ -32,7 +37,12 @@
 
 {#if sessions.length > 0}
   <section class="transfers" aria-label={app.t("transfers")}>
-    <h2>{app.t("transfers")}</h2>
+    <header>
+      <h2>{app.t("transfers")}</h2>
+      {#if finished.length > 1}
+        <button class="small" onclick={clearFinished}>{app.t("clearDone")}</button>
+      {/if}
+    </header>
     <ul>
       {#each sessions as s (s.id)}
         <li class={s.status}>
@@ -70,9 +80,16 @@
     padding: 1rem;
     overflow: auto;
   }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+  }
   h2 {
     font-size: 0.95rem;
-    margin: 0 0 0.5rem;
+    margin: 0;
     color: var(--muted);
     font-weight: 600;
   }

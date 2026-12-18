@@ -70,6 +70,8 @@ body {
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  /* No grey/blue box flashing over whatever is tapped on Android and iOS. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 #app {
@@ -124,6 +126,10 @@ button.primary:disabled:hover {
 
 button.danger {
   color: var(--error);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 :focus-visible {
