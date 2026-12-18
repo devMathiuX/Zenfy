@@ -30,4 +30,15 @@ if grep -E "panicked at" smoke/console.txt; then
   echo "Panic in console"
   exit 1
 fi
+# Discovery: the app publishes _zenfy._udp through Bonjour (ADR 0018).
+# The simulator shares the Mac's mDNS responder, so the Mac can browse it.
+dns-sd -B _zenfy._udp local. > smoke/dns-sd-browse.txt 2>&1 &
+browse=$!
+sleep 5
+kill "$browse" || true
+cat smoke/dns-sd-browse.txt
+xcrun simctl spawn "$device" log show --last 3m --style compact \
+  --predicate 'eventMessage CONTAINS[c] "zenfy" OR eventMessage CONTAINS[c] "bonjour"' \
+  > smoke/log.txt 2>&1 || true
+grep -i "bonjour" smoke/log.txt || echo "No Bonjour lines in the simulator log"
 echo "Zenfy running on the simulator (started $(python3 -c "import time; print(round(time.time() - $start))") s ago)"
