@@ -11,6 +11,7 @@
   import SendDialog from "./lib/components/SendDialog.svelte";
   import TextDialog from "./lib/components/TextDialog.svelte";
   import Transfers from "./lib/components/Transfers.svelte";
+  import UpdateDialog from "./lib/components/UpdateDialog.svelte";
 
   let picked = $state<Peer | null>(null);
   let hover = $state<string | null>(null);
@@ -127,6 +128,8 @@
   <TextDialog entry={text} index={0} />
 {:else if picked}
   <SendDialog peer={picked} onclose={() => (picked = null)} />
+{:else if app.update}
+  <UpdateDialog update={app.update} />
 {/if}
 
 {#if app.toast}
@@ -161,22 +164,26 @@
   .home {
     overflow: auto;
   }
-  main:has(aside) {
-    grid-template-columns: 1fr minmax(260px, 340px);
-  }
   aside {
-    border-left: 1px solid var(--border);
     overflow: auto;
   }
+  /* Wide windows: transfers in a side column. */
+  @media (min-width: 721px) {
+    main:has(aside) {
+      grid-template-columns: 1fr minmax(260px, 340px);
+    }
+    aside {
+      border-left: 1px solid var(--border);
+    }
+  }
+  /* Phones and narrow windows: transfers in a short strip under the screen. */
   @media (max-width: 720px) {
-    main {
-      grid-template-columns: 1fr;
+    main:has(aside) {
       grid-template-rows: 1fr auto;
     }
     aside {
-      border-left: 0;
       border-top: 1px solid var(--border);
-      max-height: 45vh;
+      max-height: 35vh;
     }
   }
   .share {

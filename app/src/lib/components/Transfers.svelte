@@ -6,6 +6,11 @@
   import { bytesDone, totalBytes, type Session } from "../transfers";
 
   const sessions = $derived(Object.values(app.transfers.sessions).sort((a, b) => b.id - a.id));
+  const finished = $derived(sessions.filter((s) => s.status === "done" || s.status === "failed"));
+
+  function clearFinished() {
+    for (const s of finished) app.dismiss(s.id);
+  }
 
   function pct(s: Session) {
     const total = totalBytes(s);
@@ -14,7 +19,7 @@
   }
 
   function line(s: Session) {
-    const name = s.peer?.name ?? app.t("someone");
+    const name = s.peer?.name || app.t("someone");
     if (s.status === "failed") return app.t(`fail.${s.failure ?? "other"}`, { name });
     if (s.status === "done") {
       const base = s.role === "sender" ? app.t("sent") : app.t("received");
@@ -32,12 +37,17 @@
 
 {#if sessions.length > 0}
   <section class="transfers" aria-label={app.t("transfers")}>
-    <h2>{app.t("transfers")}</h2>
+    <header>
+      <h2>{app.t("transfers")}</h2>
+      {#if finished.length > 1}
+        <button class="small" onclick={clearFinished}>{app.t("clearDone")}</button>
+      {/if}
+    </header>
     <ul>
       {#each sessions as s (s.id)}
         <li class={s.status}>
           <div class="top">
-            <strong>{app.t(s.role === "sender" ? "sendingTo" : "receivingFrom", { name: s.peer?.name ?? app.t("someone") })}</strong>
+            <strong>{app.t(s.role === "sender" ? "sendingTo" : "receivingFrom", { name: s.peer?.name || app.t("someone") })}</strong>
             {#if s.status === "running" || s.status === "waiting"}
               <button class="small" onclick={() => api.cancel(s.id)}>{app.t("cancel")}</button>
             {:else}
@@ -70,9 +80,16 @@
     padding: 1rem;
     overflow: auto;
   }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+  }
   h2 {
     font-size: 0.95rem;
-    margin: 0 0 0.5rem;
+    margin: 0;
     color: var(--muted);
     font-weight: 600;
   }

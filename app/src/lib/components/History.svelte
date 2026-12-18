@@ -74,7 +74,7 @@
           <p class="muted">
             {itemsLabel(app.lang, e.itemCount)} · {formatBytes(e.bytes, app.lang)}
             {#if e.failure}
-              · <span class="err">{app.t(`fail.${e.failure}`, { name: e.peerName })}</span>
+              · <span class="err">{app.t(`fail.${e.failure}`, { name: e.peerName || app.t("someone") })}</span>
             {:else if e.failed > 0}
               · <span class="err">{app.t("someFailed", { count: e.failed })}</span>
             {/if}

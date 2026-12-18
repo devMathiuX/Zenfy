@@ -341,6 +341,7 @@ impl Node {
         let node = Self { inner };
         node.start_discovery(name);
         tokio::spawn(accept_loop(node.clone()));
+        tokio::spawn(nudge_loop(Arc::downgrade(&node.inner)));
         Ok((node, rx))
     }
 
@@ -869,12 +870,39 @@ fn failure_kind(e: &zenfy_transfer::SessionError) -> FailureKind {
     }
 }
 
+/// How often [`nudge_loop`] pokes every discovered peer. Well under the
+/// ~60 s a stateful firewall keeps a UDP flow open.
+const NUDGE_EVERY: Duration = Duration::from_secs(15);
+
+/// Keeps firewalls open for peers that want to connect to us first: sends a
+/// tiny datagram from the QUIC socket to each discovered peer (see
+/// [`Endpoint::nudge`]). Without it, a Windows PC whose firewall blocks Zenfy
+/// can only receive from a device it sent to recently. Stops with the node.
+async fn nudge_loop(inner: std::sync::Weak<Inner>) {
+    let mut tick = tokio::time::interval(NUDGE_EVERY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let Some(inner) = inner.upgrade() else { return };
+        let addrs: Vec<SocketAddr> = lock(&inner.peers)
+            .values()
+            .flat_map(|p| p.addrs.iter().copied())
+            .collect();
+        for a in addrs {
+            inner.endpoint.nudge(a);
+        }
+    }
+}
+
 async fn forward_discovery(node: Node, mut events: mpsc::Receiver<DiscoveryEvent>) {
     while let Some(ev) = events.recv().await {
         match ev {
             DiscoveryEvent::Found(p) => {
                 let changed = lock(&node.inner.peers).insert(p.id, p.clone()).as_ref() != Some(&p);
                 if changed {
+                    for a in &p.addrs {
+                        node.inner.endpoint.nudge(*a);
+                    }
                     node.emit(Event::PeerFound(p));
                 }
             }

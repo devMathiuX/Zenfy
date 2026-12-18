@@ -43,6 +43,7 @@ const en = {
   shareText: "Pick a device to send the text.",
   saveFolderMobile: "Received files are saved in Downloads/Zenfy.",
   dismiss: "Dismiss",
+  clearDone: "Clear finished",
   openFolder: "Show in folder",
   textFrom: "Text from {name}",
   copy: "Copy",
@@ -88,6 +89,17 @@ const en = {
   version: "Version {version}",
   port: "Port {port}",
   invalidName: "Use 1 to 64 characters.",
+  checkUpdates: "Check for updates",
+  upToDate: "Zenfy is up to date.",
+  updateCheckFailed: "Couldn't check for updates. Try again later.",
+  updateTitle: "Zenfy {version} is available",
+  updateBody: "You have version {current}. Update now? Zenfy restarts when it's done.",
+  updateBodyMobile: "You have version {current}. Download the new version to install it.",
+  updateNow: "Update now",
+  updateDownload: "Download",
+  updateLater: "Later",
+  updating: "Downloading the update…",
+  updateFailed: "The update didn't install. Try again later.",
 };
 
 export type Key = keyof typeof en;
@@ -133,6 +145,7 @@ const es: Record<Key, string> = {
   shareText: "Elige un dispositivo para enviar el texto.",
   saveFolderMobile: "Los archivos recibidos se guardan en Descargas/Zenfy.",
   dismiss: "Descartar",
+  clearDone: "Limpiar terminadas",
   openFolder: "Mostrar en carpeta",
   textFrom: "Texto de {name}",
   copy: "Copiar",
@@ -178,6 +191,17 @@ const es: Record<Key, string> = {
   version: "Versión {version}",
   port: "Puerto {port}",
   invalidName: "Usa de 1 a 64 caracteres.",
+  checkUpdates: "Buscar actualizaciones",
+  upToDate: "Zenfy está al día.",
+  updateCheckFailed: "No se pudo buscar actualizaciones. Inténtalo más tarde.",
+  updateTitle: "Zenfy {version} está disponible",
+  updateBody: "Tienes la versión {current}. ¿Actualizar ahora? Zenfy se reinicia al terminar.",
+  updateBodyMobile: "Tienes la versión {current}. Descarga la nueva versión para instalarla.",
+  updateNow: "Actualizar ahora",
+  updateDownload: "Descargar",
+  updateLater: "Más tarde",
+  updating: "Descargando la actualización…",
+  updateFailed: "La actualización no se instaló. Inténtalo más tarde.",
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, es };
