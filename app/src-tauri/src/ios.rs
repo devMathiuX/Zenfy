@@ -20,3 +20,8 @@ pub fn advertise(app: &AppHandle, node: &Node) {
         eprintln!("zenfy: Bonjour advertising failed: {e}");
     }
 }
+
+/// The Bonjour service's state, for Settings.
+pub fn status(app: &AppHandle) -> Option<String> {
+    app.state::<ZenfyIos<Wry>>().status()
+}

@@ -66,6 +66,10 @@ pub struct Announcement {
 pub struct Options {
     /// Use mDNS.
     pub mdns: bool,
+    /// Register this device's service with `mdns-sd`. Off where the OS
+    /// announces it instead (iOS publishes through Bonjour, ADR 0018);
+    /// browsing still runs.
+    pub mdns_announce: bool,
     /// Use the multicast beacon fallback.
     pub beacon: bool,
 }
@@ -74,6 +78,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             mdns: true,
+            mdns_announce: true,
             beacon: true,
         }
     }
@@ -122,7 +127,7 @@ impl Discovery {
         let own = identity.device_id();
         let mut first_err = None;
         let mdns = if opts.mdns {
-            match mdns::Mdns::start(own, ann, tx.clone()) {
+            match mdns::Mdns::start(own, ann, opts.mdns_announce, tx.clone()) {
                 Ok(m) => Some(m),
                 Err(e) => {
                     tracing::warn!("mDNS unavailable: {e}");

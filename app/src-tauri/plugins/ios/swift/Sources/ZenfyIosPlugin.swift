@@ -21,6 +21,17 @@ class ZenfyIosPlugin: Plugin, NetServiceDelegate {
   private var service: NetService?
   private var args: AdvertiseArgs?
   private var observers: [NSObjectProtocol] = []
+  // Last thing that happened to the service, shown in Settings so a device
+  // test can tell whether iOS published it. Read from the IPC queue.
+  private let statusLock = NSLock()
+  private var statusText = "not started"
+
+  private func setStatus(_ text: String) {
+    statusLock.lock()
+    statusText = text
+    statusLock.unlock()
+    Logger.info("zenfy: Bonjour \(text)")
+  }
 
   override init() {
     super.init()
@@ -51,10 +62,20 @@ class ZenfyIosPlugin: Plugin, NetServiceDelegate {
     invoke.resolve()
   }
 
+  @objc public func status(_ invoke: Invoke) throws {
+    statusLock.lock()
+    let text = statusText
+    statusLock.unlock()
+    invoke.resolve(["status": text])
+  }
+
   // Main queue only.
   private func publish() {
     unpublish()
-    guard let args = args, args.port > 0, args.port <= 65535 else { return }
+    guard let args = args, args.port > 0, args.port <= 65535 else {
+      setStatus("not published: no port")
+      return
+    }
     let svc = NetService(
       domain: "local.", type: "_zenfy._udp.", name: args.instance, port: Int32(args.port))
     svc.delegate = self
@@ -62,19 +83,29 @@ class ZenfyIosPlugin: Plugin, NetServiceDelegate {
     // NetService schedules on the current run loop; this is the main one.
     svc.publish()
     service = svc
+    setStatus("publishing \(args.instance) on port \(args.port)")
   }
 
   private func unpublish() {
-    service?.stop()
+    guard let svc = service else { return }
+    // Clear the delegate first: stop() would report it as stopped.
+    svc.delegate = nil
+    svc.stop()
     service = nil
+    setStatus("withdrawn (app in background)")
   }
 
   func netServiceDidPublish(_ sender: NetService) {
-    Logger.info("zenfy: Bonjour service published as \(sender.name)")
+    setStatus("published as \(sender.name)")
   }
 
   func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
-    Logger.error("zenfy: Bonjour publish failed: \(errorDict)")
+    let code = errorDict[NetService.errorCode]?.intValue ?? 0
+    setStatus("publish failed: error \(code)")
+  }
+
+  func netServiceDidStop(_ sender: NetService) {
+    setStatus("stopped by iOS")
   }
 }
 

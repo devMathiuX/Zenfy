@@ -73,6 +73,10 @@ enum Cmd {
         /// Seconds to listen.
         #[arg(long, default_value_t = 3)]
         wait: u64,
+        /// Print devices as they appear and leave, and search again every
+        /// 10 s like the app does, until `--wait` runs out.
+        #[arg(long)]
+        watch: bool,
     },
     /// Show this device's identity and QR pairing URI.
     Id,
@@ -185,9 +189,14 @@ async fn run(cli: Cli) -> Res {
             let (node, events) = Node::start(cfg).map_err(|e| e.to_string())?;
             send(&node, events, to.as_deref(), items, *yes).await
         }
-        Cmd::Peers { wait } => {
-            let (node, _events) =
+        Cmd::Peers { wait, watch } => {
+            let (node, events) =
                 Node::start(config(&cli, None, true)).map_err(|e| e.to_string())?;
+            if *watch {
+                watch_peers(&node, events, Duration::from_secs(*wait)).await;
+                node.shutdown().await;
+                return Ok(());
+            }
             tokio::time::sleep(Duration::from_secs(*wait)).await;
             let peers = node.peers();
             if peers.is_empty() {
@@ -547,4 +556,31 @@ async fn receive(node: &Node, mut events: UnboundedReceiver<Event>, yes: bool, o
     }
     node.shutdown().await;
     Ok(())
+}
+
+/// `peers --watch`: one line per device found or lost, with the time since
+/// start, refreshing discovery every 10 s like the app.
+async fn watch_peers(node: &Node, mut events: UnboundedReceiver<Event>, wait: Duration) {
+    let start = tokio::time::Instant::now();
+    let deadline = start + wait;
+    let mut refresh = tokio::time::interval(Duration::from_secs(10));
+    refresh.tick().await;
+    loop {
+        tokio::select! {
+            () = tokio::time::sleep_until(deadline) => break,
+            _ = refresh.tick() => node.refresh_discovery(),
+            ev = events.recv() => {
+                let t = start.elapsed().as_secs();
+                match ev {
+                    Some(Event::PeerFound(p)) => {
+                        let addrs: Vec<String> = p.addrs.iter().map(ToString::to_string).collect();
+                        println!("{t:>4}s found {} {} {:?} {}", p.name, p.id, p.source, addrs.join(", "));
+                    }
+                    Some(Event::PeerLost(id)) => println!("{t:>4}s lost  {id}"),
+                    Some(_) => {}
+                    None => break,
+                }
+            }
+        }
+    }
 }

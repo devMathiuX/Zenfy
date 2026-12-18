@@ -12,7 +12,8 @@ use crate::{Announcement, DiscoveryError, DiscoveryEvent, peer_from_txt, txt_for
 
 pub(crate) struct Mdns {
     daemon: ServiceDaemon,
-    fullname: String,
+    /// Registered service, if this device announces itself.
+    fullname: Option<String>,
     own: DeviceId,
     tx: mpsc::Sender<DiscoveryEvent>,
     /// Instance full name to device ID, shared by successive browse tasks.
@@ -29,6 +30,7 @@ impl Mdns {
     pub(crate) fn start(
         own: DeviceId,
         ann: &Announcement,
+        announce: bool,
         tx: mpsc::Sender<DiscoveryEvent>,
     ) -> Result<Self, DiscoveryError> {
         let daemon = ServiceDaemon::new().map_err(err)?;
@@ -46,8 +48,13 @@ impl Mdns {
         )
         .map_err(err)?
         .enable_addr_auto();
-        let fullname = info.get_fullname().to_owned();
-        daemon.register(info).map_err(err)?;
+        let fullname = if announce {
+            let name = info.get_fullname().to_owned();
+            daemon.register(info).map_err(err)?;
+            Some(name)
+        } else {
+            None
+        };
         let by_name = Arc::new(Mutex::new(HashMap::new()));
         let task = spawn_browse(&daemon, own, tx.clone(), by_name.clone())?;
         Ok(Self {
@@ -75,7 +82,9 @@ impl Mdns {
     }
 
     pub(crate) fn stop(self) {
-        let _ = self.daemon.unregister(&self.fullname);
+        if let Some(name) = &self.fullname {
+            let _ = self.daemon.unregister(name);
+        }
         let _ = self.daemon.shutdown();
         self.task.abort();
     }

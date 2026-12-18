@@ -8,10 +8,13 @@
   let s = $state<Settings | null>(null);
   let name = $state("");
   let nameError = $state<string | null>(null);
+  // iOS only: whether Bonjour is announcing this device (ADR 0018).
+  let announce = $state<string | null>(null);
 
   async function load() {
     s = await api.settings();
     name = s.name;
+    announce = await api.announceStatus().catch(() => null);
   }
   onMount(load);
 
@@ -141,6 +144,9 @@
           Zenfy · {app.t("version", { version: app.me.version })} · {app.t("port", { port: app.me.port })}
         </p>
         <p class="muted mono id">{app.me.id}</p>
+        {#if announce}
+          <p class="muted mono id">Bonjour: {announce}</p>
+        {/if}
         {#if !app.me.mobile || /android/i.test(navigator.userAgent)}
           <button class="update" onclick={() => app.checkUpdate(true)}>{app.t("checkUpdates")}</button>
         {/if}

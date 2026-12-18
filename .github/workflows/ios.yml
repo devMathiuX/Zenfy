@@ -57,6 +57,8 @@ jobs:
       - name: Build for the simulator
         working-directory: app
         run: npx tauri ios build --debug --target aarch64-sim
+      - name: Build the CLI (a Mac-side peer for the discovery check)
+        run: cargo build --release --locked -p zenfy-cli
       - name: Run on the simulator
         run: bash app/scripts/ios-smoke.sh
       - uses: actions/upload-artifact@v4
