@@ -91,7 +91,15 @@ jobs:
         run: |
           npm run build
           cd src-tauri
-          cargo build --release --locked --lib --target aarch64-apple-ios
+          # custom-protocol makes Tauri serve the embedded UI. The Tauri CLI
+          # turns it on for release builds; without it the app opens devUrl
+          # (http://localhost:1420), the Vite dev server.
+          cargo build --release --locked --lib --target aarch64-apple-ios --features tauri/custom-protocol
+          # The UI must be inside the library: look for the built JS bundle name.
+          js=$(cd ../dist/assets && ls index-*.js | head -n 1)
+          LC_ALL=C grep -a -q "$js" target/aarch64-apple-ios/release/libzenfy_app_lib.a \
+            || { echo "::error::Web UI ($js) is not embedded in the library"; exit 1; }
+          echo "Embedded UI found: $js"
           mkdir -p gen/apple/Externals/arm64/release
           cp target/aarch64-apple-ios/release/libzenfy_app_lib.a gen/apple/Externals/arm64/release/libapp.a
       - name: Build the app without signing
