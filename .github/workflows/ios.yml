@@ -86,33 +86,37 @@ jobs:
           key: ios-device
       - run: npm ci
         working-directory: app
-      - name: Build the archive without signing
+      - name: Build the Rust library and the web UI
         working-directory: app
-        # xcodebuild reads this override file, so the archive builds with no
-        # signing identity. Tauri's export step then fails (it needs signing);
-        # the .xcarchive it leaves behind is all we need. Sideloading tools
-        # (Sideloadly, AltStore) sign the IPA with the user's own Apple ID.
         run: |
-          cat > "$RUNNER_TEMP/nosign.xcconfig" <<'XC'
-          CODE_SIGNING_ALLOWED = NO
-          CODE_SIGNING_REQUIRED = NO
-          CODE_SIGN_IDENTITY =
-          DEVELOPMENT_TEAM =
-          XC
-          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
-          npx tauri ios build --target aarch64 || echo "export step failed as expected without signing"
+          npm run build
+          cd src-tauri
+          cargo build --release --locked --lib --target aarch64-apple-ios
+          mkdir -p gen/apple/Externals/arm64/release
+          cp target/aarch64-apple-ios/release/libzenfy_app_lib.a gen/apple/Externals/arm64/release/libapp.a
+      - name: Build the app without signing
+        working-directory: app/src-tauri/gen/apple
+        # The library is already built, so the Xcode step that would call back
+        # into the Tauri CLI is replaced with a no-op for this CI build only.
+        # Sideloading tools (Sideloadly, AltStore) sign the IPA with the user's
+        # own Apple ID.
+        run: |
+          sed -i '' 's|shellScript = "npm run -- tauri ios xcode-script[^"]*";|shellScript = "true";|' zenfy-app.xcodeproj/project.pbxproj
+          grep -q 'shellScript = "true";' zenfy-app.xcodeproj/project.pbxproj
+          xcodebuild -project zenfy-app.xcodeproj -scheme zenfy-app_iOS -configuration release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 20
       - name: Package the IPA
         run: |
-          archive=$(find app/src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -type d 2>/dev/null | head -n 1)
-          echo "Archive: $archive"
-          app=$(find "$archive/Products/Applications" -maxdepth 1 -name '*.app' | head -n 1)
-          test -n "$app" || { echo "No .app in the archive"; exit 1; }
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -path '*-iphoneos/*.app' -maxdepth 2 -type d | head -n 1)
+          echo "App: $app"
+          test -n "$app" || { echo "No .app built"; exit 1; }
           mkdir -p ipa/Payload
           cp -R "$app" ipa/Payload/
           (cd ipa && zip -qry ../zenfy-unsigned.ipa Payload)
           ls -la zenfy-unsigned.ipa
-          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|NSLocalNetwork|UIFileSharing"
-          lipo -info "$app"/"$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|NSLocalNetwork|UIFileSharing" || true
+          lipo -info "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
       - uses: actions/upload-artifact@v4
         with:
           name: zenfy-ios-unsigned-ipa
