@@ -171,6 +171,21 @@ impl TrustStore {
         self.save()
     }
 
+    /// Updates the saved name of a trusted device after it was renamed.
+    /// Does nothing (and writes nothing) for unknown devices or the same name.
+    ///
+    /// # Errors
+    /// Fails if the store cannot be saved.
+    pub fn rename(&mut self, id: DeviceId, name: &str) -> io::Result<()> {
+        match self.peers.get_mut(&id.to_string()) {
+            Some(p) if p.name != name && !name.is_empty() => {
+                name.clone_into(&mut p.name);
+                self.save()
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Sets auto-accept for a trusted device. Returns `false` if unknown.
     ///
     /// # Errors
@@ -230,6 +245,19 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn rename_keeps_trust() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut store = TrustStore::open(dir.path());
+        let fp = Fingerprint([3; 32]);
+        let id = fp.device_id();
+        store.trust(id, fp, "Old name").expect("trust");
+        store.rename(id, "New name").expect("rename");
+        let store = TrustStore::open(dir.path());
+        assert_eq!(store.state(id, fp), TrustState::Trusted);
+        assert_eq!(store.list()[0].1.name, "New name");
     }
 
     #[test]

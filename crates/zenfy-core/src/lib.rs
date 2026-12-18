@@ -9,6 +9,7 @@
 pub mod history;
 pub mod names;
 mod node;
+mod peers;
 pub mod store;
 
 pub use node::{Config, Event, FailureKind, Node, NodeError, SessionId, Target};

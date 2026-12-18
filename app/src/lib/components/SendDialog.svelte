@@ -8,19 +8,33 @@
   let mode = $state<"menu" | "text">("menu");
   let text = $state("");
   let error = $state<string | null>(null);
+  let detail = $state<string | null>(null);
+  /** Picked files are being copied in and listed; big videos take a moment. */
+  let busy = $state(false);
 
   async function sendPaths(paths: string[]) {
+    busy = true;
+    error = detail = null;
     try {
       const session = await api.sendPaths(peer.id, paths);
       app.noteSend(session, peer);
       onclose();
-    } catch {
+    } catch (e) {
       error = app.t("fail.other");
+      // The reason, so a failure on a phone can be reported, not guessed.
+      detail = String(e);
+    } finally {
+      busy = false;
     }
   }
 
-  async function pick(directory: boolean) {
-    const picked = await open({ multiple: !directory, directory });
+  async function pick(kind: "files" | "folder" | "media") {
+    const picked = await open({
+      multiple: kind !== "folder",
+      directory: kind === "folder",
+      // The photo library on iPhone, the gallery on Android.
+      ...(kind === "media" ? { pickerMode: "media" as const } : {}),
+    });
     if (!picked) return;
     await sendPaths(Array.isArray(picked) ? picked : [picked]);
   }
@@ -40,17 +54,24 @@
 <Dialog title={app.t("sendTo", { name: peer.name })} {onclose}>
   {#if mode === "menu"}
     <div class="choices">
-      <button onclick={() => pick(false)}>{app.t("files")}</button>
-      {#if !app.me?.mobile}
-        <button onclick={() => pick(true)}>{app.t("folder")}</button>
+      {#if app.me?.mobile}
+        <button onclick={() => pick("media")} disabled={busy}>{app.t("photos")}</button>
       {/if}
-      <button onclick={() => (mode = "text")}>{app.t("text")}</button>
+      <button onclick={() => pick("files")} disabled={busy}>{app.t("files")}</button>
+      {#if !app.me?.mobile}
+        <button onclick={() => pick("folder")} disabled={busy}>{app.t("folder")}</button>
+      {/if}
+      <button onclick={() => (mode = "text")} disabled={busy}>{app.t("text")}</button>
     </div>
+    {#if busy}<p class="muted" role="status">{app.t("preparing")}</p>{/if}
   {:else}
     <!-- svelte-ignore a11y_autofocus -->
     <textarea bind:value={text} rows="6" placeholder={app.t("textPlaceholder")} autofocus></textarea>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+    {#if detail}<p class="detail mono">{detail}</p>{/if}
+  {/if}
   <div class="actions">
     <button onclick={onclose}>{app.t("close")}</button>
     {#if mode === "text"}
@@ -87,5 +108,10 @@
   }
   .error {
     color: var(--error);
+  }
+  .detail {
+    font-size: 0.75rem;
+    color: var(--muted);
+    word-break: break-word;
   }
 </style>

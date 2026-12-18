@@ -116,14 +116,24 @@ async fn send_paths(
         let paths = android::import(&app, paths)?;
         #[cfg(not(target_os = "android"))]
         let _ = &app;
-        node.send_paths(
-            Target::Peer(id),
-            paths.into_iter().map(PathBuf::from).collect(),
-        )
-        .map_err(|e| e.to_string())
+        node.send_paths(Target::Peer(id), paths.iter().map(|p| to_path(p)).collect())
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// A picked file as a path. The iOS document and photo pickers return
+/// `file://` URLs (percent-encoded), which are not paths: sending them as
+/// they were failed every file send from an iPhone.
+fn to_path(picked: &str) -> PathBuf {
+    if picked.starts_with("file:")
+        && let Ok(url) = url::Url::parse(picked)
+        && let Ok(path) = url.to_file_path()
+    {
+        return path;
+    }
+    PathBuf::from(picked)
 }
 
 /// Files or text shared to Zenfy from another app, once. Empty on desktop.
@@ -302,6 +312,13 @@ async fn pump(app: AppHandle, mut rx: tokio::sync::mpsc::UnboundedReceiver<zenfy
             let root = app.state::<AppState>().node.download_dir();
             android::publish(&app, root, path.clone());
         }
+        #[cfg(target_os = "ios")]
+        if let zenfy_core::Event::ItemCompleted {
+            path: Some(path), ..
+        } = &event
+        {
+            ios::save_media(&app, path);
+        }
         for e in c.push(event) {
             let _ = app.emit(EVENT, e);
         }
@@ -441,4 +458,24 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Zenfy");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn file_urls_become_paths() {
+        #[cfg(unix)]
+        assert_eq!(
+            to_path("file:///private/var/mobile/tmp/My%20Photo%20%C3%B1.jpg"),
+            PathBuf::from("/private/var/mobile/tmp/My Photo ñ.jpg")
+        );
+        assert_eq!(to_path("/home/a/b c.txt"), PathBuf::from("/home/a/b c.txt"));
+        assert_eq!(
+            to_path("C:\\Users\\a.txt"),
+            PathBuf::from("C:\\Users\\a.txt")
+        );
+    }
 }

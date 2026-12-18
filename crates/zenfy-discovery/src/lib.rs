@@ -46,8 +46,9 @@ pub struct DiscoveredPeer {
 pub enum DiscoveryEvent {
     /// A peer appeared or its details changed.
     Found(DiscoveredPeer),
-    /// A peer said goodbye or its mDNS record expired.
-    Lost(DeviceId),
+    /// A peer said goodbye or its record expired, as seen by one source.
+    /// The other source may still see it.
+    Lost(DeviceId, Source),
 }
 
 /// What this device announces.

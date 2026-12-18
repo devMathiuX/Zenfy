@@ -113,6 +113,20 @@ async fn first_contact_pairs_then_trusted_peer_skips_pairing() {
     assert!(matches!(next(&mut b).await, Event::TextReceived { ref text, .. } if text == "second"));
     assert!(matches!(next(&mut b).await, Event::SessionDone { .. }));
     assert!(matches!(next(&mut a).await, Event::SessionDone { .. }));
+
+    // B is renamed: still trusted (trust follows the key, not the name), no
+    // pairing again, and A's trust list shows the new name.
+    b.node.set_name("Renamed phone").unwrap();
+    a.node
+        .send(
+            Target::Addr(addr(&b)),
+            vec![text_item("third".into()).unwrap()],
+        )
+        .unwrap();
+    assert!(matches!(next(&mut b).await, Event::TextReceived { ref text, .. } if text == "third"));
+    assert!(matches!(next(&mut b).await, Event::SessionDone { .. }));
+    assert!(matches!(next(&mut a).await, Event::SessionDone { .. }));
+    assert_eq!(a.node.trusted()[0].1.name, "Renamed phone");
 }
 
 #[tokio::test]

@@ -140,7 +140,7 @@ async fn run(
                     .collect();
                 for id in silent {
                     last_heard.remove(&id);
-                    if tx.send(DiscoveryEvent::Lost(id)).await.is_err() {
+                    if tx.send(DiscoveryEvent::Lost(id, Source::Beacon)).await.is_err() {
                         return;
                     }
                 }
@@ -154,7 +154,7 @@ async fn run(
                 let event = match kind {
                     BeaconKind::Goodbye => {
                         last_heard.remove(&b.id);
-                        DiscoveryEvent::Lost(b.id)
+                        DiscoveryEvent::Lost(b.id, Source::Beacon)
                     }
                     BeaconKind::Announce => {
                         last_heard.insert(b.id, Instant::now());
