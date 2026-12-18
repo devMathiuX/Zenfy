@@ -65,3 +65,56 @@ jobs:
           name: ios-smoke
           path: smoke/
           retention-days: 14
+
+  ipa:
+    name: unsigned IPA (for sideloading)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: ios-device
+      - run: npm ci
+        working-directory: app
+      - name: Build the archive without signing
+        working-directory: app
+        # xcodebuild reads this override file, so the archive builds with no
+        # signing identity. Tauri's export step then fails (it needs signing);
+        # the .xcarchive it leaves behind is all we need. Sideloading tools
+        # (Sideloadly, AltStore) sign the IPA with the user's own Apple ID.
+        run: |
+          cat > "$RUNNER_TEMP/nosign.xcconfig" <<'XC'
+          CODE_SIGNING_ALLOWED = NO
+          CODE_SIGNING_REQUIRED = NO
+          CODE_SIGN_IDENTITY =
+          DEVELOPMENT_TEAM =
+          XC
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
+          npx tauri ios build --target aarch64 || echo "export step failed as expected without signing"
+      - name: Package the IPA
+        run: |
+          archive=$(find app/src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -type d 2>/dev/null | head -n 1)
+          echo "Archive: $archive"
+          app=$(find "$archive/Products/Applications" -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$app" || { echo "No .app in the archive"; exit 1; }
+          mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry ../zenfy-unsigned.ipa Payload)
+          ls -la zenfy-unsigned.ipa
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|NSLocalNetwork|UIFileSharing"
+          lipo -info "$app"/"$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenfy-ios-unsigned-ipa
+          path: zenfy-unsigned.ipa
+          retention-days: 14
