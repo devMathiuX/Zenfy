@@ -101,8 +101,14 @@ jobs:
         # Sideloading tools (Sideloadly, AltStore) sign the IPA with the user's
         # own Apple ID.
         run: |
-          sed -i '' 's|shellScript = "npm run -- tauri ios xcode-script[^"]*";|shellScript = "true";|' zenfy-app.xcodeproj/project.pbxproj
-          grep -q 'shellScript = "true";' zenfy-app.xcodeproj/project.pbxproj
+          python3 - <<'PY'
+          import re
+          p = "zenfy-app.xcodeproj/project.pbxproj"
+          s = open(p).read()
+          s, n = re.subn(r'shellScript = "npm run -- tauri ios xcode-script.*?";\n', 'shellScript = "true";\n', s)
+          assert n == 1, n
+          open(p, "w").write(s)
+          PY
           xcodebuild -project zenfy-app.xcodeproj -scheme zenfy-app_iOS -configuration release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 20
