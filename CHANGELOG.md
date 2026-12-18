@@ -15,9 +15,10 @@ All notable changes to Zenfy. The format follows
   settings, tray, light and dark themes, English and Spanish.
 - Android app: background receiving, Share → Zenfy, saves to Downloads/Zenfy.
 - iOS app (simulator-tested): saves to Files → On My iPhone → Zenfy.
-- Release workflow that builds every platform into a draft release.
+- Release workflow, download page and signed in-app updates (ADR 0017).
+- Unsigned iOS IPA in CI for sideloading.
 
 ### Known gaps
 - Mobile apps not yet tested on real devices; iPhone discovery may need extra
   work (ADR 0015).
-- No signed builds yet (docs/RELEASING.md).
+- iOS has no signed build; sideload the CI IPA (docs/RELEASING.md).
