@@ -557,3 +557,28 @@ async fn file_that_grows_after_offer_is_not_delivered() {
     assert!(r.map_or(true, |o| o.completed.is_empty()));
     assert!(!p.dest.path().join("log.txt").exists());
 }
+
+#[tokio::test]
+async fn nudges_are_ignored_and_connections_still_work() {
+    let p = setup();
+    // Both sides poke each other, as nodes do for every discovered peer.
+    for _ in 0..3 {
+        p.rx.ep.nudge(p.tx.addr());
+        p.tx.ep.nudge(p.rx.addr());
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let rx_ep = p.rx.ep.clone();
+    let server = tokio::spawn(async move {
+        rx_ep
+            .accept()
+            .await
+            .unwrap()
+            .establish()
+            .await
+            .unwrap()
+            .fingerprint
+    });
+    let conn = p.tx.ep.connect(p.rx.addr(), None).await.unwrap();
+    assert_eq!(conn.fingerprint, p.rx.id.fingerprint());
+    assert_eq!(server.await.unwrap(), p.tx.id.fingerprint());
+}
