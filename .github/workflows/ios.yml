@@ -112,7 +112,17 @@ jobs:
         # own Apple ID.
         run: |
           python3 - <<'PY'
-          import re
+          import json, plistlib, re
+          # Plain xcodebuild reads the committed Info.plist; the Tauri CLI
+          # would merge Info.ios.plist and the version into it. Do the same,
+          # so a key added there (such as a privacy string, without which iOS
+          # ends the app) can't be missing from the IPA.
+          ip = "zenfy-app_iOS/Info.plist"
+          info = plistlib.load(open(ip, "rb"))
+          info.update(plistlib.load(open("../../Info.ios.plist", "rb")))
+          version = json.load(open("../../tauri.conf.json"))["version"]
+          info["CFBundleShortVersionString"] = info["CFBundleVersion"] = version
+          plistlib.dump(info, open(ip, "wb"))
           p = "zenfy-app.xcodeproj/project.pbxproj"
           s = open(p).read()
           s, n = re.subn(r'shellScript = "npm run -- tauri ios xcode-script.*?";\n', 'shellScript = "true";\n', s)
@@ -134,7 +144,7 @@ jobs:
           cp -R "$app" ipa/Payload/
           (cd ipa && zip -qry ../zenfy-unsigned.ipa Payload)
           ls -la zenfy-unsigned.ipa
-          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|NSLocalNetwork|UIFileSharing" || true
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|NSLocalNetwork|NSPhotoLibraryAdd|UIFileSharing" || true
           lipo -info "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
       - uses: actions/upload-artifact@v4
         with:

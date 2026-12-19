@@ -129,6 +129,7 @@ export const api = {
   peers: () => invoke<Peer[]>("peers"),
   refreshPeers: () => invoke<void>("refresh_peers"),
   announceStatus: () => invoke<string | null>("announce_status"),
+  systemLanguages: () => invoke<string[]>("system_languages"),
   sendPaths: (peer: string, paths: string[]) => invoke<number>("send_paths", { peer, paths }),
   sendText: (peer: string, text: string) => invoke<number>("send_text", { peer, text }),
   takeShared: () => invoke<Shared>("take_shared"),

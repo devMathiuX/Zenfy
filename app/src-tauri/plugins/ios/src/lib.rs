@@ -102,6 +102,28 @@ impl<R: Runtime> ZenfyIos<R> {
 
 #[cfg(target_os = "ios")]
 #[derive(serde::Deserialize)]
+struct LanguagesResponse {
+    languages: Vec<String>,
+}
+
+impl<R: Runtime> ZenfyIos<R> {
+    /// The phone's languages (BCP 47), most preferred first. Empty off iOS
+    /// or if the call fails.
+    #[must_use]
+    pub fn languages(&self) -> Vec<String> {
+        #[cfg(target_os = "ios")]
+        return self
+            .handle
+            .run_mobile_plugin::<LanguagesResponse>("languages", ())
+            .map(|r| r.languages)
+            .unwrap_or_default();
+        #[cfg(not(target_os = "ios"))]
+        Vec::new()
+    }
+}
+
+#[cfg(target_os = "ios")]
+#[derive(serde::Deserialize)]
 struct StatusResponse {
     status: String,
 }

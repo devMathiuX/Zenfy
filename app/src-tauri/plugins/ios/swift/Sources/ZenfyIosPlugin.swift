@@ -68,6 +68,13 @@ class ZenfyIosPlugin: Plugin, NetServiceDelegate {
     invoke.resolve()
   }
 
+  // The phone's languages, most preferred first. The web view only reports
+  // languages the app bundle has a .lproj folder for, which is English only,
+  // so the UI asks here instead.
+  @objc public func languages(_ invoke: Invoke) throws {
+    invoke.resolve(["languages": Locale.preferredLanguages])
+  }
+
   @objc public func status(_ invoke: Invoke) throws {
     statusLock.lock()
     let text = statusText

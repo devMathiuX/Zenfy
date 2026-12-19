@@ -22,13 +22,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.1</string>
+	<string>0.1.3</string>
 	<key>CFBundleVersion</key>
-	<string>0.1.1</string>
+	<string>0.1.3</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Zenfy adds photos and videos you receive to your library.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_zenfy._udp</string>

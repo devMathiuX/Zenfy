@@ -92,6 +92,20 @@ async fn announce_status(app: AppHandle) -> Option<String> {
     }
 }
 
+/// The OS languages, most preferred first, where the web view can't tell
+/// (iOS reports only the bundle's languages). Empty elsewhere: the UI uses
+/// `navigator.languages`.
+#[tauri::command]
+async fn system_languages(app: AppHandle) -> Vec<String> {
+    #[cfg(target_os = "ios")]
+    return ios::languages(&app);
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
+        Vec::new()
+    }
+}
+
 /// Asks the network again who is there. The UI calls it while it is on
 /// screen; new devices then arrive as `peerFound` events.
 #[tauri::command]
@@ -440,6 +454,7 @@ pub fn run() {
             peers,
             refresh_peers,
             announce_status,
+            system_languages,
             send_paths,
             take_shared,
             send_text,

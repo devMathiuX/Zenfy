@@ -21,6 +21,11 @@ pub fn advertise(app: &AppHandle, node: &Node) {
     }
 }
 
+/// The phone's languages, most preferred first.
+pub fn languages(app: &AppHandle) -> Vec<String> {
+    app.state::<ZenfyIos<Wry>>().languages()
+}
+
 /// The Bonjour service's state, for Settings.
 pub fn status(app: &AppHandle) -> Option<String> {
     app.state::<ZenfyIos<Wry>>().status()
