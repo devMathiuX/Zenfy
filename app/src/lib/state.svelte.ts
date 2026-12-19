@@ -11,8 +11,12 @@ export type View = "nearby" | "history" | "settings";
 
 class AppState {
   prefs = $state<Prefs>(loadPrefs());
+  /** OS languages from the app, where the web view doesn't report them (iOS). */
+  systemLangs = $state<string[]>([]);
   lang = $derived<Lang>(
-    this.prefs.lang === "system" ? detectLang(navigator.languages) : this.prefs.lang,
+    this.prefs.lang === "system"
+      ? detectLang([...this.systemLangs, ...navigator.languages])
+      : this.prefs.lang,
   );
   view = $state<View>("nearby");
   me = $state<SelfInfo | null>(null);
@@ -36,6 +40,12 @@ class AppState {
   async init() {
     applyTheme(this.prefs.theme);
     await api.onEvent((e) => this.handle(e));
+    try {
+      this.systemLangs = await api.systemLanguages();
+      document.documentElement.lang = this.lang;
+    } catch {
+      // Keep the web view's languages.
+    }
     this.me = await api.selfInfo();
     this.peers = sortPeers(await api.peers());
     void this.refreshTrusted();

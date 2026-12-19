@@ -23,6 +23,14 @@ All notable changes to Zenfy. The format follows
 - Trusted devices show a check mark on the nearby screen.
 
 ### Fixed
+- iPhones see other devices again: every device now announces itself every
+  10 seconds, because an iPhone can't ask who is there and others went quiet
+  half a minute after starting (ADR 0021).
+- iPhone: the app is in Spanish when the phone is (it read the language from
+  the web view, which only knows English).
+- iPhone: the IPA now includes the Photos permission text; without it, iOS
+  closed the app when a received photo was added to Photos.
+- Android: the app icon is no longer too big on the home screen.
 - Sending files from an iPhone failed every time: the picker gives file://
   URLs, which are now read as paths.
 - Devices no longer swap places on the nearby screen: mDNS and the beacon

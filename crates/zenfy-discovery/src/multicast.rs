@@ -14,12 +14,17 @@ use zenfy_proto::{BEACON_GROUP_V4, BEACON_PORT, DeviceId};
 use crate::beacon::{self, Beacon, BeaconKind, MAX_BEACON_LEN};
 use crate::{Announcement, DiscoveredPeer, DiscoveryError, DiscoveryEvent, Source};
 
-const MAX_INTERVAL: Duration = Duration::from_secs(16);
+/// After the start-up burst (0, 1, 3 and 7 s), every device keeps announcing
+/// at this pace. A device that can't send multicast (a sideloaded iPhone,
+/// ADR 0018) can't ask who is there, so it only learns about others from
+/// their announcements; without a steady pace it saw nobody whose app wasn't
+/// on screen (ADR 0021). One small packet every 10 s costs nothing.
+const KEEPALIVE: Duration = Duration::from_secs(10);
 const REPLY_COOLDOWN: Duration = Duration::from_secs(5);
-/// A device found by beacon is dropped when it hasn't answered for this
-/// long while we keep asking (refresh). Devices that can't send multicast
+/// A device found by beacon is dropped when nothing was heard from it for
+/// this long: three keepalives missed. Devices that can't send multicast
 /// can't say goodbye either, and an iPhone in the background stops answering.
-const BEACON_SILENCE: Duration = Duration::from_secs(30);
+const BEACON_SILENCE: Duration = Duration::from_secs(35);
 
 fn now_secs() -> u64 {
     SystemTime::now()
@@ -112,39 +117,20 @@ async fn run(
         beacon::encode(&identity, BeaconKind::Announce, &b).ok()
     };
     let mut interval = Duration::from_secs(1);
-    // Announce at 0, 1, 3, 7, 15 and 31 s, then go quiet: newcomers announce
-    // themselves and get a reply, so no timer runs while idle.
-    let mut next = Some(tokio::time::Instant::now());
+    // Announce at 0, 1, 3 and 7 s, then every KEEPALIVE.
+    let mut next = tokio::time::Instant::now();
     let mut last_reply: HashMap<DeviceId, Instant> = HashMap::new();
     let mut last_heard: HashMap<DeviceId, Instant> = HashMap::new();
     let mut buf = vec![0u8; MAX_BEACON_LEN + 1];
     loop {
-        tokio::select! {
-            () = async { tokio::time::sleep_until(next.unwrap_or_else(tokio::time::Instant::now)).await }, if next.is_some() => {
-                if let Some(pkt) = announce(&template) {
-                    let _ = sock.send_to(&pkt, dest).await;
-                }
-                next = (interval <= MAX_INTERVAL).then(|| tokio::time::Instant::now() + interval);
-                interval *= 2;
+        // Both a tick and a refresh announce, then drop who went silent.
+        let announce_now = tokio::select! {
+            () = tokio::time::sleep_until(next) => {
+                next = tokio::time::Instant::now() + interval;
+                interval = (interval * 2).min(KEEPALIVE);
+                true
             }
-            () = refresh.notified() => {
-                if let Some(pkt) = announce(&template) {
-                    let _ = sock.send_to(&pkt, dest).await;
-                }
-                // Everyone who hears this answers; drop who stopped answering.
-                let now = Instant::now();
-                let silent: Vec<DeviceId> = last_heard
-                    .iter()
-                    .filter(|(_, t)| now.duration_since(**t) > BEACON_SILENCE)
-                    .map(|(id, _)| *id)
-                    .collect();
-                for id in silent {
-                    last_heard.remove(&id);
-                    if tx.send(DiscoveryEvent::Lost(id, Source::Beacon)).await.is_err() {
-                        return;
-                    }
-                }
-            }
+            () = refresh.notified() => true,
             recv = sock.recv_from(&mut buf) => {
                 let Ok((n, from)) = recv else { continue };
                 let Ok((kind, b)) = beacon::decode(&buf[..n], now_secs()) else { continue };
@@ -158,12 +144,13 @@ async fn run(
                     }
                     BeaconKind::Announce => {
                         last_heard.insert(b.id, Instant::now());
-                        // Reply once to newcomers so they see us without waiting.
-                        // Also reply straight to the sender: a device that can't
-                        // send multicast (an iPhone without Apple's multicast
-                        // entitlement, ADR 0018) is then still seen by everyone
-                        // whose beacons it hears, and a firewall lets the reply
-                        // in as an answer to the sender's own multicast.
+                        // Reply so the sender sees us without waiting for our
+                        // next keepalive. Also reply straight to the sender: a
+                        // device that can't send multicast (an iPhone without
+                        // Apple's multicast entitlement, ADR 0018) is then
+                        // still seen by everyone whose beacons it hears, and a
+                        // firewall lets the reply in as an answer to the
+                        // sender's own multicast.
                         let now = Instant::now();
                         if last_reply.get(&b.id).is_none_or(|t| now.duration_since(*t) > REPLY_COOLDOWN) {
                             last_reply.insert(b.id, now);
@@ -182,8 +169,32 @@ async fn run(
                     }
                 };
                 if tx.send(event).await.is_err() {
-                    break;
+                    return;
                 }
+                false
+            }
+        };
+        if !announce_now {
+            continue;
+        }
+        if let Some(pkt) = announce(&template) {
+            let _ = sock.send_to(&pkt, dest).await;
+        }
+        let now = Instant::now();
+        let silent: Vec<DeviceId> = last_heard
+            .iter()
+            .filter(|(_, t)| now.duration_since(**t) > BEACON_SILENCE)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in silent {
+            last_heard.remove(&id);
+            last_reply.remove(&id);
+            if tx
+                .send(DiscoveryEvent::Lost(id, Source::Beacon))
+                .await
+                .is_err()
+            {
+                return;
             }
         }
     }
